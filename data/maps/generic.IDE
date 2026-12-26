@@ -409,6 +409,7 @@ objs
 3274, spraycan, spraycan, 1, 160, 4
 3275, clothespick, clothespick, 1, 160, 4
 3276, tonipick, tonipick, 1, 160, 4
+3277, cedargaragedoor, colmansion, 1, 200, 0
 end
 tobj
 end
