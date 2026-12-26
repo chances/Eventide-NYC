@@ -35,22 +35,8 @@ int HelpStage = 0
 int SignObj = 0
 int OrphanChecked = 0
 int ScanObj = 0
-int ScanNext = 0
-int ScanStruct = 0
-int ScanModel = 0
 int Cash = 0
 int WaitStepAway = 0
-File LogFile = 0
-int LastOwned = -1
-int LastInd = -1
-int LastCom = -1
-int ExistsFlag = 0
-
-if LogFile = File.Open("cleo/properties.log", "at")
-then
-    0AD9: write_formatted_string_to_file LogFile "=== PROPS thread init: owned=%d ===%c" $RedPropOwned 10
-    0A9B: close_file LogFile
-end
 
 while not Player.IsPlaying($player)
     wait 250
@@ -66,12 +52,6 @@ while true
     end
 end
 
-if LogFile = File.Open("cleo/properties.log", "at")
-then
-    0AD9: write_formatted_string_to_file LogFile "=== PROPS start: owned=%d sign=%d orphan=%d pickup=%d blip=%d ===%c" $RedPropOwned SignObj OrphanChecked $RedSavePickup $RedSaveBlip 10
-    0A9B: close_file LogFile
-end
-
 while true
     wait 0
 
@@ -83,31 +63,6 @@ while true
         continue
     end
 
-    ScanNext = 0
-    if Streaming.IsCollisionInMemory(LevelName.Industrial)
-    then
-        ScanNext = 1
-    end
-    ScanObj = 0
-    if Streaming.IsCollisionInMemory(LevelName.Commercial)
-    then
-        ScanObj = 1
-    end
-    if or
-        not $RedPropOwned == LastOwned
-        not ScanNext == LastInd
-        not ScanObj == LastCom
-    then
-        LastOwned = $RedPropOwned
-        LastInd = ScanNext
-        LastCom = ScanObj
-        if LogFile = File.Open("cleo/properties.log", "at")
-        then
-            0AD9: write_formatted_string_to_file LogFile "state: owned=%d ind=%d com=%d sign=%d orphan=%d pickup=%d blip=%d%c" $RedPropOwned LastInd LastCom SignObj OrphanChecked $RedSavePickup $RedSaveBlip 10
-            0A9B: close_file LogFile
-        end
-    end
-
     // Keep save blip & CD pickup active only while Portland (Industrial) is loaded
     if and
         $RedPropOwned == 1
@@ -116,11 +71,6 @@ while true
     then
         if OrphanChecked == 0
         then
-            if LogFile = File.Open("cleo/properties.log", "at")
-            then
-                0AD9: write_formatted_string_to_file LogFile "orphan_scan start r=5.0 sign=%d%c" SignObj 10
-                0A9B: close_file LogFile
-            end
             while true
                 ScanObj = World.GetClosestObjectOfType(RED_SIGN_X, RED_SIGN_Y, RED_SIGN_OBJ_Z, 5.0, RED_SIGN_MODEL)
                 if ScanObj == -1
@@ -128,25 +78,10 @@ while true
                     break
                 end
                 Object.Delete(ScanObj)
-                ExistsFlag = 0
                 if Object.DoesExist(ScanObj)
-                then
-                    ExistsFlag = 1
-                end
-                if LogFile = File.Open("cleo/properties.log", "at")
-                then
-                    0AD9: write_formatted_string_to_file LogFile "orphan_del obj=%d exists_after=%d%c" ScanObj ExistsFlag 10
-                    0A9B: close_file LogFile
-                end
-                if ExistsFlag == 1
                 then
                     break
                 end
-            end
-            if LogFile = File.Open("cleo/properties.log", "at")
-            then
-                0AD9: write_formatted_string_to_file LogFile "orphan_scan done orphan=%d%c" OrphanChecked 10
-                0A9B: close_file LogFile
             end
             OrphanChecked = 1
         end
@@ -222,44 +157,23 @@ while true
                 then
                     break
                 end
-                if LogFile = File.Open("cleo/properties.log", "at")
-                then
-                    0AD9: write_formatted_string_to_file LogFile "pre_spawn_del obj=%d%c" ScanObj 10
-                    0A9B: close_file LogFile
-                end
                 Object.Delete(ScanObj)
+                if Object.DoesExist(ScanObj)
+                then
+                    break
+                end
             end
             Streaming.RequestModel(RED_SIGN_MODEL)
             if Streaming.HasModelLoaded(RED_SIGN_MODEL)
             then
                 SignObj = Object.CreateNoOffset(RED_SIGN_MODEL, RED_SIGN_X, RED_SIGN_Y, RED_SIGN_OBJ_Z)
                 Streaming.MarkModelAsNoLongerNeeded(RED_SIGN_MODEL)
-                if LogFile = File.Open("cleo/properties.log", "at")
-                then
-                    0AD9: write_formatted_string_to_file LogFile "sign_created obj=%d%c" SignObj 10
-                    0A9B: close_file LogFile
-                end
             end
         end
     else
         if not SignObj == 0
         then
-            ExistsFlag = 0
-            if Object.DoesExist(SignObj)
-            then
-                ExistsFlag = 1
-            end
             Object.Delete(SignObj)
-            ScanObj = 0
-            if Object.DoesExist(SignObj)
-            then
-                ScanObj = 1
-            end
-            if LogFile = File.Open("cleo/properties.log", "at")
-            then
-                0AD9: write_formatted_string_to_file LogFile "sign_else_del obj=%d exists_before=%d exists_after=%d%c" SignObj ExistsFlag ScanObj 10
-                0A9B: close_file LogFile
-            end
             SignObj = 0
         end
     end
@@ -292,11 +206,6 @@ while true
             if Pad.IsKeyPressed(KeyCode.Tab)
             then
                 Player.StoreScore($player, Cash)
-                if LogFile = File.Open("cleo/properties.log", "at")
-                then
-                    0AD9: write_formatted_string_to_file LogFile "tab_pressed cash=%d owned=%d sign=%d%c" Cash $RedPropOwned SignObj 10
-                    0A9B: close_file LogFile
-                end
                 if Cash >= RED_PRICE
                 then
                     Text.ClearHelp()
@@ -313,29 +222,8 @@ while true
                     end
                     if not SignObj == 0
                     then
-                        ExistsFlag = 0
-                        if Object.DoesExist(SignObj)
-                        then
-                            ExistsFlag = 1
-                        end
                         Object.Delete(SignObj)
-                        ScanObj = 0
-                        if Object.DoesExist(SignObj)
-                        then
-                            ScanObj = 1
-                        end
-                        if LogFile = File.Open("cleo/properties.log", "at")
-                        then
-                            0AD9: write_formatted_string_to_file LogFile "buy_del obj=%d exists_before=%d exists_after=%d%c" SignObj ExistsFlag ScanObj 10
-                            0A9B: close_file LogFile
-                        end
                         SignObj = 0
-                    else
-                        if LogFile = File.Open("cleo/properties.log", "at")
-                        then
-                            0AD9: write_formatted_string_to_file LogFile "buy_no_signobj sign=%d%c" SignObj 10
-                            0A9B: close_file LogFile
-                        end
                     end
                     OrphanChecked = 0
 
