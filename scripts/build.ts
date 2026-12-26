@@ -51,6 +51,7 @@ import { buildNymphPedAssets } from "./build-nymph-peds.ts";
 import { buildGangPedAssets, GANG_PED_SPECS } from "./build-gang-peds.ts";
 import { buildClothesPickupAssets } from "./build-clothes-pickup.ts";
 import { buildSaveCdAssets } from "./build-savecd-assets.ts";
+import { buildCedarGarageDoor } from "./build-cedar-garage-door.ts";
 
 // Bisection / filtering arguments
 const args = Deno.args;
@@ -590,9 +591,9 @@ if (shouldRun(5, "marie")) {
   say.done(`  Packaged modloader/${modName}/CLEO/${basename(marieOutput)}`);
 }
 
-// Step 7: Alley Mission
-if (shouldRun(7, "alley")) {
-  say.heading("Step 7 (alley): Compiling alley mission...");
+// Step 6: Alley Mission
+if (shouldRun(6, "alley")) {
+  say.heading("Step 6 (alley): Compiling alley mission...");
   const alleyInput = join(cwd, "threads", "alley.txt");
   const alleyOutput = join(cwd, "threads", "alley.cm");
   await compileIfChanged(alleyInput, alleyOutput);
@@ -603,9 +604,9 @@ if (shouldRun(7, "alley")) {
   say.done(`  Packaged modloader/${modName}/CLEO/${basename(alleyOutput)}`);
 }
 
-// Step 8: Protection Mission
-if (shouldRun(8, "protection")) {
-  say.heading("Step 8 (protection): Compiling protection mission...");
+// Step 7: Protection Mission
+if (shouldRun(7, "protection")) {
+  say.heading("Step 7 (protection): Compiling protection mission...");
   const protectionInput = join(cwd, "threads", "protection.txt");
   const protectionOutput = join(cwd, "threads", "protection.cm");
   await compileIfChanged(protectionInput, protectionOutput);
@@ -621,12 +622,12 @@ if (shouldRun(8, "protection")) {
   );
 }
 
-// Step 8b: Smuggle Mission
-if (shouldRun(8, "smuggle") || shouldRun(8, "protection")) {
+// Step 7b: Smuggle Mission
+if (shouldRun(7, "smuggle") || shouldRun(7, "protection")) {
   const smuggleInput = join(cwd, "threads", "smuggle.txt");
   const smuggleOutput = join(cwd, "threads", "smuggle.cm");
   if (await allExist([smuggleInput])) {
-    say.heading("Step 8b (smuggle): Compiling smuggle mission...");
+    say.heading("Step 7b (smuggle): Compiling smuggle mission...");
     await compileIfChanged(smuggleInput, smuggleOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -639,12 +640,12 @@ if (shouldRun(8, "smuggle") || shouldRun(8, "protection")) {
   }
 }
 
-// Step 8c: Statue Mission
-if (shouldRun(8, "statue")) {
+// Step 7c: Statue Mission
+if (shouldRun(7, "statue")) {
   const statueInput = join(cwd, "threads", "statue.txt");
   const statueOutput = join(cwd, "threads", "statue.cm");
   if (await allExist([statueInput])) {
-    say.heading("Step 8c (statue): Compiling statue mission...");
+    say.heading("Step 7c (statue): Compiling statue mission...");
     await compileIfChanged(statueInput, statueOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -657,12 +658,12 @@ if (shouldRun(8, "statue")) {
   }
 }
 
-// Step 8d: Sap Mission
-if (shouldRun(8, "sap")) {
+// Step 7d: Sap Mission
+if (shouldRun(7, "sap")) {
   const sapInput = join(cwd, "threads", "sap.txt");
   const sapOutput = join(cwd, "threads", "sap.cm");
   if (await allExist([sapInput])) {
-    say.heading("Step 8d (sap): Compiling sap mission...");
+    say.heading("Step 7d (sap): Compiling sap mission...");
     await compileIfChanged(sapInput, sapOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -674,12 +675,12 @@ if (shouldRun(8, "sap")) {
   }
 }
 
-// Step 8e: Ashes Mission
-if (shouldRun(8, "ashes")) {
+// Step 7e: Ashes Mission
+if (shouldRun(7, "ashes")) {
   const ashesInput = join(cwd, "threads", "ashes.txt");
   const ashesOutput = join(cwd, "threads", "ashes.cm");
   if (await allExist([ashesInput])) {
-    say.heading("Step 8e (ashes): Compiling ashes mission...");
+    say.heading("Step 7e (ashes): Compiling ashes mission...");
     await compileIfChanged(ashesInput, ashesOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -694,12 +695,12 @@ if (shouldRun(8, "ashes")) {
   }
 }
 
-// Step 8f: Bleed Mission (Portland Finale)
-if (shouldRun(8, "bleed")) {
+// Step 7f: Bleed Mission (Portland Finale)
+if (shouldRun(7, "bleed")) {
   const bleedInput = join(cwd, "threads", "bleed.txt");
   const bleedOutput = join(cwd, "threads", "bleed.cm");
   if (await allExist([bleedInput])) {
-    say.heading("Step 8f (bleed): Compiling bleed mission...");
+    say.heading("Step 7f (bleed): Compiling bleed mission...");
     await compileIfChanged(bleedInput, bleedOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -712,12 +713,12 @@ if (shouldRun(8, "bleed")) {
   }
 }
 
-// Step 8g: Galinda Mission 1 (Closed Storefront)
-if (shouldRun(8, "galinda1") || shouldRun(8, "galinda")) {
+// Step 7g: Galinda Mission 1 (Closed Storefront)
+if (shouldRun(7, "galinda1") || shouldRun(7, "galinda")) {
   const galinda1Input = join(cwd, "threads", "galinda1.txt");
   const galinda1Output = join(cwd, "threads", "galinda1.cm");
   if (await allExist([galinda1Input])) {
-    say.heading("Step 8g (galinda1): Compiling Galinda Mission 1...");
+    say.heading("Step 7g (galinda1): Compiling Galinda Mission 1...");
     await compileIfChanged(galinda1Input, galinda1Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -730,12 +731,12 @@ if (shouldRun(8, "galinda1") || shouldRun(8, "galinda")) {
   }
 }
 
-// Step 8h: Hortic Mission 1 (Council Audit)
-if (shouldRun(8, "hortic1") || shouldRun(8, "hortic")) {
+// Step 7h: Hortic Mission 1 (Council Audit)
+if (shouldRun(7, "hortic1") || shouldRun(7, "hortic")) {
   const hortic1Input = join(cwd, "threads", "hortic1.txt");
   const hortic1Output = join(cwd, "threads", "hortic1.cm");
   if (await allExist([hortic1Input])) {
-    say.heading("Step 8h (hortic1): Compiling Hortic Mission 1...");
+    say.heading("Step 7h (hortic1): Compiling Hortic Mission 1...");
     await compileIfChanged(hortic1Input, hortic1Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -748,12 +749,12 @@ if (shouldRun(8, "hortic1") || shouldRun(8, "hortic")) {
   }
 }
 
-// Step 8i: Hortic Mission 2 (Ward Lockdown)
-if (shouldRun(8, "hortic2") || shouldRun(8, "hortic")) {
+// Step 7i: Hortic Mission 2 (Ward Lockdown)
+if (shouldRun(7, "hortic2") || shouldRun(7, "hortic")) {
   const hortic2Input = join(cwd, "threads", "hortic2.txt");
   const hortic2Output = join(cwd, "threads", "hortic2.cm");
   if (await allExist([hortic2Input])) {
-    say.heading("Step 8i (hortic2): Compiling Hortic Mission 2...");
+    say.heading("Step 7i (hortic2): Compiling Hortic Mission 2...");
     await compileIfChanged(hortic2Input, hortic2Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -766,12 +767,12 @@ if (shouldRun(8, "hortic2") || shouldRun(8, "hortic")) {
   }
 }
 
-// Step 8j: Galinda Mission 2 (Mineral Freight)
-if (shouldRun(8, "galinda2") || shouldRun(8, "galinda")) {
+// Step 7j: Galinda Mission 2 (Mineral Freight)
+if (shouldRun(7, "galinda2") || shouldRun(7, "galinda")) {
   const galinda2Input = join(cwd, "threads", "galinda2.txt");
   const galinda2Output = join(cwd, "threads", "galinda2.cm");
   if (await allExist([galinda2Input])) {
-    say.heading("Step 8j (galinda2): Compiling Galinda Mission 2...");
+    say.heading("Step 7j (galinda2): Compiling Galinda Mission 2...");
     await compileIfChanged(galinda2Input, galinda2Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -784,12 +785,12 @@ if (shouldRun(8, "galinda2") || shouldRun(8, "galinda")) {
   }
 }
 
-// Step 8k: Galinda Mission 3 (Executive Privilege)
-if (shouldRun(8, "galinda3") || shouldRun(8, "galinda")) {
+// Step 7k: Galinda Mission 3 (Executive Privilege)
+if (shouldRun(7, "galinda3") || shouldRun(7, "galinda")) {
   const galinda3Input = join(cwd, "threads", "galinda3.txt");
   const galinda3Output = join(cwd, "threads", "galinda3.cm");
   if (await allExist([galinda3Input])) {
-    say.heading("Step 8k (galinda3): Compiling Galinda Mission 3...");
+    say.heading("Step 7k (galinda3): Compiling Galinda Mission 3...");
     await compileIfChanged(galinda3Input, galinda3Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -802,12 +803,12 @@ if (shouldRun(8, "galinda3") || shouldRun(8, "galinda")) {
   }
 }
 
-// Step 8l: Galinda Mission 4 (Hostile Merger)
-if (shouldRun(8, "galinda4") || shouldRun(8, "galinda")) {
+// Step 7l: Galinda Mission 4 (Hostile Merger)
+if (shouldRun(7, "galinda4") || shouldRun(7, "galinda")) {
   const galinda4Input = join(cwd, "threads", "galinda4.txt");
   const galinda4Output = join(cwd, "threads", "galinda4.cm");
   if (await allExist([galinda4Input])) {
-    say.heading("Step 8l (galinda4): Compiling Galinda Mission 4...");
+    say.heading("Step 7l (galinda4): Compiling Galinda Mission 4...");
     await compileIfChanged(galinda4Input, galinda4Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -820,12 +821,12 @@ if (shouldRun(8, "galinda4") || shouldRun(8, "galinda")) {
   }
 }
 
-// Step 8l2: Galinda Mission 5 (Act 3 - Black Market Cargo)
-if (shouldRun(8, "galinda5") || shouldRun(8, "galinda")) {
+// Step 7l2: Galinda Mission 5 (Act 3 - Black Market Cargo)
+if (shouldRun(7, "galinda5") || shouldRun(7, "galinda")) {
   const galinda5Input = join(cwd, "threads", "galinda5.txt");
   const galinda5Output = join(cwd, "threads", "galinda5.cm");
   if (await allExist([galinda5Input])) {
-    say.heading("Step 8l2 (galinda5): Compiling Galinda Mission 5...");
+    say.heading("Step 7l2 (galinda5): Compiling Galinda Mission 5...");
     await compileIfChanged(galinda5Input, galinda5Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -838,12 +839,12 @@ if (shouldRun(8, "galinda5") || shouldRun(8, "galinda")) {
   }
 }
 
-// Step 8m: Cathedral Cult Mission 1 (Cleansing the Steps)
-if (shouldRun(8, "cult1") || shouldRun(8, "cult")) {
+// Step 7m: Cathedral Cult Mission 1 (Cleansing the Steps)
+if (shouldRun(7, "cult1") || shouldRun(7, "cult")) {
   const cult1Input = join(cwd, "threads", "cult1.txt");
   const cult1Output = join(cwd, "threads", "cult1.cm");
   if (await allExist([cult1Input])) {
-    say.heading("Step 8m (cult1): Compiling Cult Mission 1...");
+    say.heading("Step 7m (cult1): Compiling Cult Mission 1...");
     await compileIfChanged(cult1Input, cult1Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -856,12 +857,12 @@ if (shouldRun(8, "cult1") || shouldRun(8, "cult")) {
   }
 }
 
-// Step 8n: Cathedral Cult Mission 2 (False Relics)
-if (shouldRun(8, "cult2") || shouldRun(8, "cult")) {
+// Step 7n: Cathedral Cult Mission 2 (False Relics)
+if (shouldRun(7, "cult2") || shouldRun(7, "cult")) {
   const cult2Input = join(cwd, "threads", "cult2.txt");
   const cult2Output = join(cwd, "threads", "cult2.cm");
   if (await allExist([cult2Input])) {
-    say.heading("Step 8n (cult2): Compiling Cult Mission 2...");
+    say.heading("Step 7n (cult2): Compiling Cult Mission 2...");
     await compileIfChanged(cult2Input, cult2Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -874,12 +875,12 @@ if (shouldRun(8, "cult2") || shouldRun(8, "cult")) {
   }
 }
 
-// Step 8o: Cathedral Cult Mission 3 (Heretic Congregation)
-if (shouldRun(8, "cult3") || shouldRun(8, "cult")) {
+// Step 7o: Cathedral Cult Mission 3 (Heretic Congregation)
+if (shouldRun(7, "cult3") || shouldRun(7, "cult")) {
   const cult3Input = join(cwd, "threads", "cult3.txt");
   const cult3Output = join(cwd, "threads", "cult3.cm");
   if (await allExist([cult3Input])) {
-    say.heading("Step 8o (cult3): Compiling Cult Mission 3...");
+    say.heading("Step 7o (cult3): Compiling Cult Mission 3...");
     await compileIfChanged(cult3Input, cult3Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -892,12 +893,12 @@ if (shouldRun(8, "cult3") || shouldRun(8, "cult")) {
   }
 }
 
-// Step 8p: Cathedral Cult Mission 4 (Choir of Ash)
-if (shouldRun(8, "cult4") || shouldRun(8, "cult")) {
+// Step 7p: Cathedral Cult Mission 4 (Choir of Ash)
+if (shouldRun(7, "cult4") || shouldRun(7, "cult")) {
   const cult4Input = join(cwd, "threads", "cult4.txt");
   const cult4Output = join(cwd, "threads", "cult4.cm");
   if (await allExist([cult4Input])) {
-    say.heading("Step 8p (cult4): Compiling Cult Mission 4...");
+    say.heading("Step 7p (cult4): Compiling Cult Mission 4...");
     await compileIfChanged(cult4Input, cult4Output);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -910,13 +911,13 @@ if (shouldRun(8, "cult4") || shouldRun(8, "cult")) {
   }
 }
 
-// Step 8q: Hortic Mission 3 (Bridge Breaker - Act 2 Finale)
-if (shouldRun(8, "hortic3") || shouldRun(8, "hortic")) {
+// Step 7q: Hortic Mission 3 (Bridge Breaker - Act 2 Finale)
+if (shouldRun(7, "hortic3") || shouldRun(7, "hortic")) {
   const hortic3Input = join(cwd, "threads", "hortic3.txt");
   const hortic3Output = join(cwd, "threads", "hortic3.cm");
   if (await allExist([hortic3Input])) {
     say.heading(
-      "Step 8q (hortic3): Compiling Hortic Mission 3 (Act 2 Finale)...",
+      "Step 7q (hortic3): Compiling Hortic Mission 3 (Act 2 Finale)...",
     );
     await compileIfChanged(hortic3Input, hortic3Output);
 
@@ -930,17 +931,17 @@ if (shouldRun(8, "hortic3") || shouldRun(8, "hortic")) {
   }
 }
 
-// Step 8r: Phil's Surplus / Corporal Vance Act 3 Missions (P1-P3)
+// Step 7r: Phil's Surplus / Corporal Vance Act 3 Missions (P1-P3)
 for (const [sub, title] of [
   ["phil1", "AWOL Recon"],
   ["phil2", "Silent Surplus"],
   ["phil3", "Iron Breakout"],
 ] as const) {
-  if (shouldRun(8, sub) || shouldRun(8, "phil")) {
+  if (shouldRun(7, sub) || shouldRun(7, "phil")) {
     const pInput = join(cwd, "threads", `${sub}.txt`);
     const pOutput = join(cwd, "threads", `${sub}.cm`);
     if (await allExist([pInput])) {
-      say.heading(`Step 8r (${sub}): Compiling ${title}...`);
+      say.heading(`Step 7r (${sub}): Compiling ${title}...`);
       await compileIfChanged(pInput, pOutput);
 
       const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -951,9 +952,9 @@ for (const [sub, title] of [
   }
 }
 
-// Step 9: World Thread
-if (shouldRun(9, "world")) {
-  say.heading("Step 9 (world): Compiling world thread...");
+// Step 8: World Thread
+if (shouldRun(8, "world")) {
+  say.heading("Step 8 (world): Compiling world thread...");
   const worldInput = join(cwd, "threads", "world.txt");
   const worldOutput = join(cwd, "threads", "world.cs");
   await compileIfChanged(worldInput, worldOutput);
@@ -964,9 +965,9 @@ if (shouldRun(9, "world")) {
   say.done(`  Packaged modloader/${modName}/CLEO/${basename(worldOutput)}`);
 }
 
-// Step 10: Triangular Blips Thread
-if (shouldRun(10, "triblips")) {
-  say.heading("Step 10 (triblips): Compiling triblips thread...");
+// Step 9: Triangular Blips Thread
+if (shouldRun(9, "triblips")) {
+  say.heading("Step 9 (triblips): Compiling triblips thread...");
   const triInput = join(cwd, "threads", "triblips.txt");
   const triOutput = join(cwd, "threads", "triblips.cs");
   await compileIfChanged(triInput, triOutput);
@@ -977,12 +978,12 @@ if (shouldRun(10, "triblips")) {
   say.done(`  Packaged modloader/${modName}/CLEO/${basename(triOutput)}`);
 }
 
-// Step 10b: Miasma Thread
-if (shouldRun(10, "miasma")) {
+// Step 9b: Miasma Thread
+if (shouldRun(9, "miasma")) {
   const miasmaInput = join(cwd, "threads", "miasma.txt");
   const miasmaOutput = join(cwd, "threads", "miasma.cs");
   if (await allExist([miasmaInput])) {
-    say.heading("Step 10b (miasma): Compiling miasma thread...");
+    say.heading("Step 9b (miasma): Compiling miasma thread...");
     await compileIfChanged(miasmaInput, miasmaOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -995,13 +996,13 @@ if (shouldRun(10, "miasma")) {
   }
 }
 
-// Step 10c: Shoreside Vale Barrier Thread
-if (shouldRun(10, "barrier_com")) {
+// Step 9c: Shoreside Vale Barrier Thread
+if (shouldRun(9, "barrier_com")) {
   const barComInput = join(cwd, "threads", "barrier_com.txt");
   const barComOutput = join(cwd, "threads", "barrier_com.cs");
   if (await allExist([barComInput])) {
     say.heading(
-      "Step 10c (barrier_com): Compiling Shoreside barrier thread...",
+      "Step 9c (barrier_com): Compiling Shoreside barrier thread...",
     );
     await compileIfChanged(barComInput, barComOutput);
 
@@ -1015,12 +1016,12 @@ if (shouldRun(10, "barrier_com")) {
   }
 }
 
-// Step 10d: Staunton Island Safehouse Thread
-if (shouldRun(10, "savest")) {
+// Step 9d: Staunton Island Safehouse Thread
+if (shouldRun(9, "savest")) {
   const saveStInput = join(cwd, "threads", "savest.txt");
   const saveStOutput = join(cwd, "threads", "savest.cs");
   if (await allExist([saveStInput])) {
-    say.heading("Step 10d (savest): Compiling Staunton safehouse thread...");
+    say.heading("Step 9d (savest): Compiling Staunton safehouse thread...");
     await compileIfChanged(saveStInput, saveStOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1033,12 +1034,12 @@ if (shouldRun(10, "savest")) {
   }
 }
 
-// Step 10d2: Portland Mansion Safehouse Thread
-if (shouldRun(10, "savep")) {
+// Step 9d2: Portland Mansion Safehouse Thread
+if (shouldRun(9, "savep")) {
   const savePInput = join(cwd, "threads", "savep.txt");
   const savePOutput = join(cwd, "threads", "savep.cs");
   if (await allExist([savePInput])) {
-    say.heading("Step 10d2 (savep): Compiling Portland safehouse thread...");
+    say.heading("Step 9d2 (savep): Compiling Portland safehouse thread...");
     await compileIfChanged(savePInput, savePOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1051,12 +1052,12 @@ if (shouldRun(10, "savep")) {
   }
 }
 
-// Step 10e: Streetlight Knockdown & Traffic Law Thread
-if (shouldRun(10, "poles")) {
+// Step 9e: Streetlight Knockdown & Traffic Law Thread
+if (shouldRun(9, "poles")) {
   const polesInput = join(cwd, "threads", "poles.txt");
   const polesOutput = join(cwd, "threads", "poles.cs");
   if (await allExist([polesInput])) {
-    say.heading("Step 10e (poles): Compiling pole knockdown thread...");
+    say.heading("Step 9e (poles): Compiling pole knockdown thread...");
     await compileIfChanged(polesInput, polesOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1069,12 +1070,12 @@ if (shouldRun(10, "poles")) {
   }
 }
 
-// Step 10f: Galinda Contact & Zoey Protagonist Persistence Thread
-if (shouldRun(10, "galinda")) {
+// Step 9f: Galinda Contact & Zoey Protagonist Persistence Thread
+if (shouldRun(9, "galinda")) {
   const galindaInput = join(cwd, "threads", "galinda.txt");
   const galindaOutput = join(cwd, "threads", "galinda.cs");
   if (await allExist([galindaInput])) {
-    say.heading("Step 10f (galinda): Compiling Galinda thread...");
+    say.heading("Step 9f (galinda): Compiling Galinda thread...");
     await compileIfChanged(galindaInput, galindaOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1087,12 +1088,12 @@ if (shouldRun(10, "galinda")) {
   }
 }
 
-// Step 10g: Liberty Campus Rooftop Access Thread
-if (shouldRun(10, "campus")) {
+// Step 9g: Liberty Campus Rooftop Access Thread
+if (shouldRun(9, "campus")) {
   const campusInput = join(cwd, "threads", "campus.txt");
   const campusOutput = join(cwd, "threads", "campus.cs");
   if (await allExist([campusInput])) {
-    say.heading("Step 10g (campus): Compiling Liberty Campus thread...");
+    say.heading("Step 9g (campus): Compiling Liberty Campus thread...");
     await compileIfChanged(campusInput, campusOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1105,12 +1106,12 @@ if (shouldRun(10, "campus")) {
   }
 }
 
-// Step 10h: Hortic Contact Thread
-if (shouldRun(10, "hortic")) {
+// Step 9h: Hortic Contact Thread
+if (shouldRun(9, "hortic")) {
   const horticInput = join(cwd, "threads", "hortic.txt");
   const horticOutput = join(cwd, "threads", "hortic.cs");
   if (await allExist([horticInput])) {
-    say.heading("Step 10h (hortic): Compiling Hortic thread...");
+    say.heading("Step 9h (hortic): Compiling Hortic thread...");
     await compileIfChanged(horticInput, horticOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1123,12 +1124,12 @@ if (shouldRun(10, "hortic")) {
   }
 }
 
-// Step 10i: Father Ignatius / Cathedral Cult Contact Thread
-if (shouldRun(10, "cult")) {
+// Step 9i: Father Ignatius / Cathedral Cult Contact Thread
+if (shouldRun(9, "cult")) {
   const cultInput = join(cwd, "threads", "cult.txt");
   const cultOutput = join(cwd, "threads", "cult.cs");
   if (await allExist([cultInput])) {
-    say.heading("Step 10i (cult): Compiling Cult thread...");
+    say.heading("Step 9i (cult): Compiling Cult thread...");
     await compileIfChanged(cultInput, cultOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1138,12 +1139,12 @@ if (shouldRun(10, "cult")) {
   }
 }
 
-// Step 10j: Shoreside Vale Safehouse Thread
-if (shouldRun(10, "savesh")) {
+// Step 9j: Shoreside Vale Safehouse Thread
+if (shouldRun(9, "savesh")) {
   const saveStInput = join(cwd, "threads", "savesh.txt");
   const saveStOutput = join(cwd, "threads", "savesh.cs");
   if (await allExist([saveStInput])) {
-    say.heading("Step 10j (savesh): Compiling Shoreside safehouse thread...");
+    say.heading("Step 9j (savesh): Compiling Shoreside safehouse thread...");
     await compileIfChanged(saveStInput, saveStOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1156,12 +1157,12 @@ if (shouldRun(10, "savesh")) {
   }
 }
 
-// Step 10j2: Act 3 Rogue Army Corporal Contact Thread (Phil's Surplus)
-if (shouldRun(10, "phil")) {
+// Step 9j2: Act 3 Rogue Army Corporal Contact Thread (Phil's Surplus)
+if (shouldRun(9, "phil")) {
   const philInput = join(cwd, "threads", "phil.txt");
   const philOutput = join(cwd, "threads", "phil.cs");
   if (await allExist([philInput])) {
-    say.heading("Step 10j2 (phil): Compiling Corporal Vance Act 3 thread...");
+    say.heading("Step 9j2 (phil): Compiling Corporal Vance Act 3 thread...");
     await compileIfChanged(philInput, philOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1174,12 +1175,12 @@ if (shouldRun(10, "phil")) {
   }
 }
 
-// Step 10k: Lady Liberty Noodle Vendors Thread
-if (shouldRun(10, "noodles")) {
+// Step 9k: Lady Liberty Noodle Vendors Thread
+if (shouldRun(9, "noodles")) {
   const noodlesInput = join(cwd, "threads", "noodles.txt");
   const noodlesOutput = join(cwd, "threads", "noodles.cs");
   if (await allExist([noodlesInput])) {
-    say.heading("Step 10k (noodles): Compiling noodle vendor thread...");
+    say.heading("Step 9k (noodles): Compiling noodle vendor thread...");
     await compileIfChanged(noodlesInput, noodlesOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1192,8 +1193,8 @@ if (shouldRun(10, "noodles")) {
   }
 }
 
-// Step 10l: Capital Autos Car Sales Side-Mission
-if (shouldRun(10, "carsales")) {
+// Step 9l: Capital Autos Car Sales Side-Mission
+if (shouldRun(9, "carsales")) {
   const csWatcherIn = join(cwd, "threads", "carsales.txt");
   const csWatcherOut = join(cwd, "threads", "carsales.cs");
   const csMissionIn = join(cwd, "threads", "carsales_m.txt");
@@ -1201,7 +1202,7 @@ if (shouldRun(10, "carsales")) {
   const cleoStagingDir = join(modStagingDir, "CLEO");
 
   if (await allExist([csWatcherIn])) {
-    say.heading("Step 10l (carsales): Compiling Capital Autos watcher...");
+    say.heading("Step 9l (carsales): Compiling Capital Autos watcher...");
     await compileIfChanged(csWatcherIn, csWatcherOut);
     await ensureDir(cleoStagingDir);
     await Deno.copyFile(csWatcherOut, join(cleoStagingDir, basename(csWatcherOut)));
@@ -1209,7 +1210,7 @@ if (shouldRun(10, "carsales")) {
   }
 
   if (await allExist([csMissionIn])) {
-    say.heading("Step 10l (carsales_m): Compiling Capital Autos mission...");
+    say.heading("Step 9l (carsales_m): Compiling Capital Autos mission...");
     await compileIfChanged(csMissionIn, csMissionOut);
     await ensureDir(cleoStagingDir);
     await Deno.copyFile(csMissionOut, join(cleoStagingDir, basename(csMissionOut)));
@@ -1217,12 +1218,12 @@ if (shouldRun(10, "carsales")) {
   }
 }
 
-// Step 10m: Pike Creek Bakery Delivery Thread
-if (shouldRun(10, "bakery")) {
+// Step 9m: Pike Creek Bakery Delivery Thread
+if (shouldRun(9, "bakery")) {
   const bakeryInput = join(cwd, "threads", "bakery.txt");
   const bakeryOutput = join(cwd, "threads", "bakery.cs");
   if (await allExist([bakeryInput])) {
-    say.heading("Step 10m (bakery): Compiling Pike Creek bakery thread...");
+    say.heading("Step 9m (bakery): Compiling Pike Creek bakery thread...");
     await compileIfChanged(bakeryInput, bakeryOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1235,8 +1236,8 @@ if (shouldRun(10, "bakery")) {
   }
 }
 
-// Step 10n: Graffiti Tagging Thread & Assets
-if (shouldRun(10, "graffiti")) {
+// Step 9n: Graffiti Tagging Thread & Assets
+if (shouldRun(9, "graffiti")) {
   const graffitiAssetScript = join(cwd, "scripts", "build-graffiti-assets.ts");
   const graffitiWallsBin = join(cwd, "data", "CLEO", "graffiti_walls.bin");
   const graffitiOutputs = [
@@ -1260,7 +1261,7 @@ if (shouldRun(10, "graffiti")) {
     !(await allExist(graffitiOutputs)) ||
     hashCache[graffitiAssetScript] !== graffitiAssetHash
   ) {
-    say.heading("Step 10n (graffiti): Building graffiti model & wall index...");
+    say.heading("Step 9n (graffiti): Building graffiti model & wall index...");
     await buildGraffitiAssets(cwd);
     await saveHash(graffitiAssetScript, graffitiAssetHash);
     say.done("  Generated graffiti_tag.dff, graffiti_tag.txd & graffiti_walls.bin");
@@ -1269,7 +1270,7 @@ if (shouldRun(10, "graffiti")) {
   const graffitiInput = join(cwd, "threads", "graffiti.txt");
   const graffitiOutput = join(cwd, "threads", "graffiti.cs");
   if (await allExist([graffitiInput])) {
-    say.heading("Step 10n (graffiti): Compiling graffiti tagging thread...");
+    say.heading("Step 9n (graffiti): Compiling graffiti tagging thread...");
     await compileIfChanged(graffitiInput, graffitiOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1287,21 +1288,21 @@ if (shouldRun(10, "graffiti")) {
   }
 }
 
-// Step 10n2: Hobo Goblin & Elven-Eared Civilian Pedestrian Models
-if (shouldRun(10, "goblin_peds")) {
+// Step 9n2: Hobo Goblin & Elven-Eared Civilian Pedestrian Models
+if (shouldRun(9, "goblin_peds")) {
   const goblinScript = join(cwd, "scripts", "build-goblin-peds.ts");
   const goblinProbe = join(cwd, "data", "models", "gta3.img", "scum_man.dff");
   const goblinHash = await sha256(await Deno.readFile(goblinScript));
   if (!(await allExist([goblinProbe])) || hashCache[goblinScript] !== goblinHash) {
-    say.heading("Step 10n2 (goblin_peds): Generating hobo goblin & elven-eared civilian ped models...");
+    say.heading("Step 9n2 (goblin_peds): Generating hobo goblin & elven-eared civilian ped models...");
     await buildGoblinPedAssets(cwd);
     await saveHash(goblinScript, goblinHash);
     say.done("  Generated 2 hobo goblin peds (scum_man, scum_wom) & 24 elven-eared civilian peds");
   }
 }
 
-// Step 10n3: Skeleton Taxi Driver Ped Model
-if (shouldRun(10, "skeleton_peds")) {
+// Step 9n3: Skeleton Taxi Driver Ped Model
+if (shouldRun(9, "skeleton_peds")) {
   const skelScript = join(cwd, "scripts", "build-skeleton-peds.ts");
   const skelOutputs = [
     join(cwd, "data", "models", "gta3.img", "taxi_d.dff"),
@@ -1309,15 +1310,15 @@ if (shouldRun(10, "skeleton_peds")) {
   ];
   const skelHash = await sha256(await Deno.readFile(skelScript));
   if (!(await allExist(skelOutputs)) || hashCache[skelScript] !== skelHash) {
-    say.heading("Step 10n3 (skeleton_peds): Generating skeleton taxi_d ped...");
+    say.heading("Step 9n3 (skeleton_peds): Generating skeleton taxi_d ped...");
     await buildSkeletonPedAssets(cwd);
     await saveHash(skelScript, skelHash);
     say.done("  Generated taxi_d.dff & taxi_d.txd (white-bone skeleton)");
   }
 }
 
-// Step 10n4: Regal Elvish Male03 Ped Model
-if (shouldRun(10, "elf_peds")) {
+// Step 9n4: Regal Elvish Male03 Ped Model
+if (shouldRun(9, "elf_peds")) {
   const elfScript = join(cwd, "scripts", "build-elf-peds.ts");
   const elfOutputs = [
     join(cwd, "data", "models", "gta3.img", "male03.dff"),
@@ -1325,15 +1326,15 @@ if (shouldRun(10, "elf_peds")) {
   ];
   const elfHash = await sha256(await Deno.readFile(elfScript));
   if (!(await allExist(elfOutputs)) || hashCache[elfScript] !== elfHash) {
-    say.heading("Step 10n4 (elf_peds): Generating regal elvish male03 ped...");
+    say.heading("Step 9n4 (elf_peds): Generating regal elvish male03 ped...");
     await buildElfPedAssets(cwd);
     await saveHash(elfScript, elfHash);
     say.done("  Generated male03.dff & male03.txd (regal elvish humanoid)");
   }
 }
 
-// Step 10n6: Woodland Dryad (prostitute) & Water Naiad (prostitute2) Nymph Ped Models
-if (shouldRun(10, "nymph_peds")) {
+// Step 9n6: Woodland Dryad (prostitute) & Water Naiad (prostitute2) Nymph Ped Models
+if (shouldRun(9, "nymph_peds")) {
   const nymphScript = join(cwd, "scripts", "build-nymph-peds.ts");
   const nymphOutputs = [
     join(cwd, "data", "models", "gta3.img", "prostitute.dff"),
@@ -1343,15 +1344,15 @@ if (shouldRun(10, "nymph_peds")) {
   ];
   const nymphHash = await sha256(await Deno.readFile(nymphScript));
   if (!(await allExist(nymphOutputs)) || hashCache[nymphScript] !== nymphHash) {
-    say.heading("Step 10n6 (nymph_peds): Generating Dryad & Naiad nymph ped models...");
+    say.heading("Step 9n6 (nymph_peds): Generating Dryad & Naiad nymph ped models...");
     await buildNymphPedAssets(cwd);
     await saveHash(nymphScript, nymphHash);
     say.done("  Generated prostitute (Dryad) & prostitute2 (Naiad) DFF/TXD pairs");
   }
 }
 
-// Step 10n7: Fae Gang Ped Models (Leone, Triads, Diablos, Yakuza, Yardies, Cartel)
-if (shouldRun(10, "gang_peds")) {
+// Step 9n7: Fae Gang Ped Models (Leone, Triads, Diablos, Yakuza, Yardies, Cartel)
+if (shouldRun(9, "gang_peds")) {
   const gangScript = join(cwd, "scripts", "build-gang-peds.ts");
   const gangOutputs = GANG_PED_SPECS.flatMap((s) => [
     join(cwd, "data", "models", "gta3.img", `${s.model}.dff`),
@@ -1359,15 +1360,15 @@ if (shouldRun(10, "gang_peds")) {
   ]);
   const gangHash = await sha256(await Deno.readFile(gangScript));
   if (!(await allExist(gangOutputs)) || hashCache[gangScript] !== gangHash) {
-    say.heading("Step 10n7 (gang_peds): Generating fae gang ped models...");
+    say.heading("Step 9n7 (gang_peds): Generating fae gang ped models...");
     await buildGangPedAssets(cwd);
     await saveHash(gangScript, gangHash);
     say.done(`  Generated ${GANG_PED_SPECS.length} fae gang ped DFF/TXD pairs`);
   }
 }
 
-// Step 10n5: Chinatown Laundromat Jogging Clothes Pickup
-if (shouldRun(10, "clothes_pickup")) {
+// Step 9n5: Chinatown Laundromat Jogging Clothes Pickup
+if (shouldRun(9, "clothes_pickup")) {
   const clothesScript = join(cwd, "scripts", "build-clothes-pickup.ts");
   const clothesOutputs = [
     join(cwd, "data", "models", "gta3.img", "clothespick.dff"),
@@ -1377,7 +1378,7 @@ if (shouldRun(10, "clothes_pickup")) {
   ];
   const clothesHash = await sha256(await Deno.readFile(clothesScript));
   if (!(await allExist(clothesOutputs)) || hashCache[clothesScript] !== clothesHash) {
-    say.heading("Step 10n5 (clothes_pickup): Generating clothespick model...");
+    say.heading("Step 9n5 (clothes_pickup): Generating clothespick model...");
     await buildClothesPickupAssets(cwd);
     await saveHash(clothesScript, clothesHash);
     say.done("  Generated clothespick.dff & clothespick.txd (ID 3275)");
@@ -1385,7 +1386,7 @@ if (shouldRun(10, "clothes_pickup")) {
   const clothesThreadIn = join(cwd, "threads", "clothes.txt");
   const clothesThreadOut = join(cwd, "threads", "clothes.cs");
   if (await allExist([clothesThreadIn])) {
-    say.heading("Step 10n5 (clothes_pickup): Compiling clothes thread...");
+    say.heading("Step 9n5 (clothes_pickup): Compiling clothes thread...");
     await compileIfChanged(clothesThreadIn, clothesThreadOut);
     const cleoStagingDir = join(modStagingDir, "CLEO");
     await ensureDir(cleoStagingDir);
@@ -1397,8 +1398,8 @@ if (shouldRun(10, "clothes_pickup")) {
   }
 }
 
-// Step 10o: Purchasable Properties Thread & Save CD Model
-if (shouldRun(10, "properties")) {
+// Step 9o: Purchasable Properties Thread & Save CD Model
+if (shouldRun(9, "properties")) {
   const saveCdScript = join(cwd, "scripts", "build-savecd-assets.ts");
   const saveCdOutputs = [
     join(cwd, "data", "models", "gta3.img", "savecd.txd"),
@@ -1418,7 +1419,7 @@ if (shouldRun(10, "properties")) {
     !(await allExist(saveCdOutputs)) ||
     hashCache[saveCdScript] !== saveCdHash
   ) {
-    say.heading("Step 10o (properties): Building savecd model...");
+    say.heading("Step 9o (properties): Building savecd model...");
     await buildSaveCdAssets(cwd);
     await saveHash(saveCdScript, saveCdHash);
     say.done("  Generated savecd.dff, savecd.txd & generic.IDE entry");
@@ -1427,7 +1428,7 @@ if (shouldRun(10, "properties")) {
   const propsInput = join(cwd, "threads", "properties.txt");
   const propsOutput = join(cwd, "threads", "properties.cs");
   if (await allExist([propsInput])) {
-    say.heading("Step 10o (properties): Compiling properties thread...");
+    say.heading("Step 9o (properties): Compiling properties thread...");
     await compileIfChanged(propsInput, propsOutput);
 
     const cleoStagingDir = join(modStagingDir, "CLEO");
@@ -1449,9 +1450,9 @@ if (await allExist([stringsSrc])) {
   say.done("  Packaged CLEO/cleo_text/strings.fxt");
 }
 
-// Step 11: PauseRadio ASI Plugin
-if (shouldRun(11, "pauseradio")) {
-  say.heading("Step 11 (pauseradio): Compiling PauseRadio.asi...");
+// Step 10: PauseRadio ASI Plugin
+if (shouldRun(10, "pauseradio")) {
+  say.heading("Step 10 (pauseradio): Compiling PauseRadio.asi...");
   const asiInput = join(cwd, "plugins", "PauseRadio", "PauseRadio.cpp");
   const asiOutput = join(cwd, "plugins", "PauseRadio", "PauseRadio.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -1460,9 +1461,9 @@ if (shouldRun(11, "pauseradio")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 12: PauseMusic ASI Plugin
-if (shouldRun(12, "pausemusic")) {
-  say.heading("Step 12 (pausemusic): Compiling PauseMusic.asi...");
+// Step 11: PauseMusic ASI Plugin
+if (shouldRun(11, "pausemusic")) {
+  say.heading("Step 11 (pausemusic): Compiling PauseMusic.asi...");
   const asiInput = join(cwd, "plugins", "PauseMusic", "PauseMusic.cpp");
   const asiOutput = join(cwd, "plugins", "PauseMusic", "PauseMusic.asi");
   const iniInput = join(cwd, "plugins", "PauseMusic", "PauseMusic.ini");
@@ -1474,10 +1475,10 @@ if (shouldRun(12, "pausemusic")) {
   say.done(`  Packaged modloader/${modName}/${basename(iniInput)}`);
 }
 
-// Step 13: MenuLogo ASI Plugin & eventide_menu.txd & Splash Screens
-if (shouldRun(13, "menulogo")) {
+// Step 12: MenuLogo ASI Plugin & eventide_menu.txd & Splash Screens
+if (shouldRun(12, "menulogo")) {
   say.heading(
-    "Step 13 (menulogo): Compiling MenuLogo.asi & Menu/Splash TXDs...",
+    "Step 12 (menulogo): Compiling MenuLogo.asi & Menu/Splash TXDs...",
   );
   const asiInput = join(cwd, "plugins", "MenuLogo", "MenuLogo.cpp");
   const asiOutput = join(cwd, "plugins", "MenuLogo", "MenuLogo.asi");
@@ -1583,9 +1584,9 @@ if (shouldRun(13, "menulogo")) {
   }
 }
 
-// Step 14: WeaponSprint ASI Plugin
-if (shouldRun(14, "weaponsprint")) {
-  say.heading("Step 14 (weaponsprint): Compiling WeaponSprint.asi...");
+// Step 13: WeaponSprint ASI Plugin
+if (shouldRun(13, "weaponsprint")) {
+  say.heading("Step 13 (weaponsprint): Compiling WeaponSprint.asi...");
   const asiInput = join(cwd, "plugins", "WeaponSprint", "WeaponSprint.cpp");
   const asiOutput = join(cwd, "plugins", "WeaponSprint", "WeaponSprint.asi");
   const iniInput = join(cwd, "plugins", "WeaponSprint", "WeaponSprint.ini");
@@ -1597,10 +1598,10 @@ if (shouldRun(14, "weaponsprint")) {
   say.done(`  Packaged modloader/${modName}/${basename(iniInput)}`);
 }
 
-// Step 15: CyrillicText ASI Plugin & Caveat-Bold Atlas TXD
-if (shouldRun(15, "cyrillic")) {
+// Step 14: CyrillicText ASI Plugin & Caveat-Bold Atlas TXD
+if (shouldRun(14, "cyrillic")) {
   say.heading(
-    "Step 15 (cyrillic): Compiling CyrillicText.asi & Cyrillic TXD...",
+    "Step 14 (cyrillic): Compiling CyrillicText.asi & Cyrillic TXD...",
   );
   const ttfInput = join(cwd, "plugins", "MenuLogo", "Caveat-Bold.ttf");
   const genScript = join(cwd, "scripts", "build-cyrillic-font.ts");
@@ -1643,9 +1644,9 @@ if (shouldRun(15, "cyrillic")) {
   say.done(`  Packaged modloader/${modName}/${basename(txdOutput)}`);
 }
 
-// Step 16: Radio ASI Plugin (WKWS 94.8 + WLSU 88.5 + WTOK - Radio Tokyo)
-if (shouldRun(16, "radio")) {
-  say.heading("Step 16 (radio): Compiling Radio.asi...");
+// Step 15: Radio ASI Plugin (WKWS 94.8 + WLSU 88.5 + WTOK - Radio Tokyo)
+if (shouldRun(15, "radio")) {
+  say.heading("Step 15 (radio): Compiling Radio.asi...");
   const asiInput = join(cwd, "plugins", "Radio", "Radio.cpp");
   const asiOutput = join(cwd, "plugins", "Radio", "Radio.asi");
   await compileAsiIfChanged(
@@ -1697,9 +1698,9 @@ if (shouldRun(16, "radio")) {
   }
 }
 
-// Step 17: FleeOnShot ASI Plugin
-if (shouldRun(17, "fleeonshot")) {
-  say.heading("Step 17 (fleeonshot): Compiling FleeOnShot.asi...");
+// Step 16: FleeOnShot ASI Plugin
+if (shouldRun(16, "fleeonshot")) {
+  say.heading("Step 16 (fleeonshot): Compiling FleeOnShot.asi...");
   const asiInput = join(cwd, "plugins", "FleeOnShot", "FleeOnShot.cpp");
   const asiOutput = join(cwd, "plugins", "FleeOnShot", "FleeOnShot.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -1709,7 +1710,7 @@ if (shouldRun(17, "fleeonshot")) {
 }
 
 // Ensure speed limit signs, Cedar Grove cliff access & switchback stairs, northern Shoreside Vale terrain, Ammu-Nation barricades, Chinatown WTOK antenna & Hepburn Heights dirt road (TXD/DFF/COL/IDE/IPLs) are current before map & models packaging
-if (shouldRun(18, "map") || shouldRun(20, "models")) {
+if (shouldRun(17, "map") || shouldRun(19, "models")) {
   const speedSignsScript = join(cwd, "scripts", "build-speed-signs.ts");
   const speedSignOutputs = [
     join(cwd, "data", "models", "gta3.img", "speedsigns.txd"),
@@ -1840,6 +1841,7 @@ if (shouldRun(18, "map") || shouldRun(20, "models")) {
       await Deno.readTextFile(join(cwd, "scripts", "north-tunnels.ts")),
     ].join("\n"),
   );
+  let rebuiltNorthShoreside = false;
   if (
     forceArg ||
     rebuiltSpeedSigns ||
@@ -1853,8 +1855,34 @@ if (shouldRun(18, "map") || shouldRun(20, "models")) {
     );
     const res = await buildNorthShoreside(cwd);
     await saveHash(northShoresideScript, northShoresideHash);
+    rebuiltNorthShoreside = true;
     say.pass(
       `Generated ${res.tiles} DFFs (${res.totalTris} tris, ${res.totalColFaces} COL faces) & patched ${res.patchedChunks} LANDne.col chunks (removedWalls=${res.removedWalls}, restoredFaces=${res.restoredFaces})`,
+    );
+  }
+
+  const cedarDoorScript = join(cwd, "scripts", "build-cedar-garage-door.ts");
+  const cedarDoorOutputs = [
+    join(cwd, "data", "models", "gta3.img", "garage7.dff"),
+    join(cwd, "data", "models", "gta3.img", "cedargaragedoor.dff"),
+    join(cwd, "data", "models", "coll", "generic.col"),
+    join(cwd, "data", "maps", "generic.IDE"),
+    join(cwd, "data", "maps", "landne", "landne.ipl"),
+    join(cwd, "data", "object.dat"),
+  ];
+  const cedarDoorHash = await sha256(await Deno.readFile(cedarDoorScript));
+  if (
+    forceArg ||
+    rebuiltSpeedSigns ||
+    rebuiltNorthShoreside ||
+    !(await allExist(cedarDoorOutputs)) ||
+    hashCache[cedarDoorScript] !== cedarDoorHash
+  ) {
+    say.heading("Generating Cedar Grove safehouse functioning garage door...");
+    const res = await buildCedarGarageDoor(cwd);
+    await saveHash(cedarDoorScript, cedarDoorHash);
+    say.pass(
+      `Patched garage7.dff (stripped ${res.removedTris} tris) & placed cedargaragedoor.dff at (${res.worldPos.map((v) => v.toFixed(2)).join(", ")})`,
     );
   }
 
@@ -2003,11 +2031,11 @@ if (shouldRun(18, "map") || shouldRun(20, "models")) {
   }
 }
 
-// Ensure Beretta 92FS Inox assets (MISC.TXD & WEAPONS.DFF) are current before Step 20
+// Ensure Beretta 92FS Inox assets (MISC.TXD & WEAPONS.DFF) are current before Step 19
 const berettaScript = join(cwd, "scripts", "build-beretta-92fs.ts");
 const miscTxdOut = join(cwd, "data", "models", "MISC.TXD");
 const weaponsDffOut = join(cwd, "data", "models", "Generic", "WEAPONS.DFF");
-if (shouldRun(20, "models")) {
+if (shouldRun(19, "models")) {
   const berettaHash = await sha256(await Deno.readFile(berettaScript));
   if (
     forceArg ||
@@ -2025,11 +2053,11 @@ if (shouldRun(20, "models")) {
   }
 }
 
-// Step 18: Custom Map Overrides (IPL/IDE/COL)
-if (shouldRun(18, "map")) {
+// Step 17: Custom Map Overrides (IPL/IDE/COL)
+if (shouldRun(17, "map")) {
   const mapsSrcDir = join(cwd, "data", "maps");
   if (await allExist([mapsSrcDir])) {
-    say.heading("Step 18 (map): Packaging custom map overrides...");
+    say.heading("Step 17 (map): Packaging custom map overrides...");
     await copyFollowingSymlinks(
       mapsSrcDir,
       join(modStagingDir, "data", "maps"),
@@ -2038,8 +2066,8 @@ if (shouldRun(18, "map")) {
   }
 }
 
-// Step 19: Custom Vehicle/Data Overrides (handling.cfg, default.ide, carcols.dat, object.dat, GTA3.ZON, MAP.ZON)
-if (shouldRun(19, "handling")) {
+// Step 18: Custom Vehicle/Data Overrides (handling.cfg, default.ide, carcols.dat, object.dat, GTA3.ZON, MAP.ZON)
+if (shouldRun(18, "handling")) {
   const dataOverrides = [
     "handling.cfg",
     "default.ide",
@@ -2056,7 +2084,7 @@ if (shouldRun(19, "handling")) {
     }
   }
   if (existingOverrides.length > 0) {
-    say.heading("Step 19 (handling): Packaging custom data overrides...");
+    say.heading("Step 18 (handling): Packaging custom data overrides...");
     const dataStagingDir = join(modStagingDir, "data");
     await ensureDir(dataStagingDir);
     for (const fileName of existingOverrides) {
@@ -2069,8 +2097,8 @@ if (shouldRun(19, "handling")) {
   }
 }
 
-// Step 20: Custom Models, Ped Skin TXDs & Collision Archives (models/gta3.img, models/coll, models/Generic, models/hud.txd, models/MISC.TXD & models/frontend.txd)
-if (shouldRun(20, "models")) {
+// Step 19: Custom Models, Ped Skin TXDs & Collision Archives (models/gta3.img, models/coll, models/Generic, models/hud.txd, models/MISC.TXD & models/frontend.txd)
+if (shouldRun(19, "models")) {
   const modelsSrcRoot = join(cwd, "data", "models", "src");
   const modelsImgDir = join(cwd, "data", "models", "gta3.img");
   const modelsCollDir = join(cwd, "data", "models", "coll");
@@ -2086,7 +2114,7 @@ if (shouldRun(20, "models")) {
     !(await allExist([horticDffOut, horticHeadPng, horticBodyPng])) ||
     hashCache[horticDffOut] !== horticHash
   ) {
-    say.heading("Step 20 (models): Building & packaging model overrides...");
+    say.heading("Step 19 (models): Building & packaging model overrides...");
     step20HeadingPrinted = true;
     const { dffBytes } = await buildHorticSkin(cwd);
     await saveHash(horticDffOut, horticHash);
@@ -2103,7 +2131,7 @@ if (shouldRun(20, "models")) {
     hashCache[ignatiusHeadPng] !== ignatiusHash
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     await buildIgnatiusSkin(cwd);
@@ -2120,7 +2148,7 @@ if (shouldRun(20, "models")) {
     hashCache[pentorDffOut] !== pentorHash
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const { dffBytes } = await buildPentorSkin(cwd);
@@ -2138,7 +2166,7 @@ if (shouldRun(20, "models")) {
     hashCache[reinhardtDffOut] !== reinhardtHash
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const { dffBytes, height } = await buildReinhardtSkin(cwd);
@@ -2159,7 +2187,7 @@ if (shouldRun(20, "models")) {
     hashCache[marieDffOut] !== marieHash
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const { dffBytes, height } = await buildMarieSkin(cwd);
@@ -2188,7 +2216,7 @@ if (shouldRun(20, "models")) {
     hashCache[preacherOutputs[0]] !== preacherHash
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const { priestDffBytes, nun1DffBytes, nun2DffBytes } =
@@ -2208,7 +2236,7 @@ if (shouldRun(20, "models")) {
     hashCache[hudTxdOut] !== hudHash
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const { bytes } = await buildHudTxd(cwd);
@@ -2244,7 +2272,7 @@ if (shouldRun(20, "models")) {
     hashCache[wkwsScript] !== wkwsHash
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     await buildWkwsAssets(cwd);
@@ -2266,7 +2294,7 @@ if (shouldRun(20, "models")) {
 
   if (srcModelDirs.length > 0) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Building & packaging model overrides...");
+      say.heading("Step 19 (models): Building & packaging model overrides...");
       step20HeadingPrinted = true;
     }
     await ensureDir(modelsImgDir);
@@ -2315,7 +2343,7 @@ if (shouldRun(20, "models")) {
 
   if (imgFiles.length > 0) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Packaging model overrides...");
+      say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const imgStagingDir = join(modStagingDir, "models", "gta3.img");
@@ -2350,7 +2378,7 @@ if (shouldRun(20, "models")) {
 
   if (collFiles.length > 0) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Packaging model overrides...");
+      say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const collStagingDir = join(modStagingDir, "models", "coll");
@@ -2383,7 +2411,7 @@ if (shouldRun(20, "models")) {
 
   if (txdImgFiles.length > 0) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Packaging model overrides...");
+      say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const txdImgStagingDir = join(modStagingDir, "models", "txd.img");
@@ -2405,7 +2433,7 @@ if (shouldRun(20, "models")) {
 
   if ((await allExist([hudTxdOut])) && shouldPackageAsset("hud", "txd")) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Packaging model overrides...");
+      say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const modelsStagingDir = join(modStagingDir, "models");
@@ -2418,7 +2446,7 @@ if (shouldRun(20, "models")) {
 
   if ((await allExist([miscTxdOut])) && shouldPackageAsset("misc", "txd")) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Packaging model overrides...");
+      say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const modelsStagingDir = join(modStagingDir, "models");
@@ -2434,7 +2462,7 @@ if (shouldRun(20, "models")) {
     shouldPackageAsset("weapons", "dff")
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Packaging model overrides...");
+      say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const genericStagingDir = join(modStagingDir, "models", "Generic");
@@ -2450,7 +2478,7 @@ if (shouldRun(20, "models")) {
     shouldPackageAsset("frontend", "txd")
   ) {
     if (!step20HeadingPrinted) {
-      say.heading("Step 20 (models): Packaging model overrides...");
+      say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
     const modelsStagingDir = join(modStagingDir, "models");
@@ -2462,9 +2490,9 @@ if (shouldRun(20, "models")) {
   }
 }
 
-// Step 21: ParamedicCash ASI Plugin
-if (shouldRun(21, "paramediccash")) {
-  say.heading("Step 21 (paramediccash): Compiling ParamedicCash.asi...");
+// Step 20: ParamedicCash ASI Plugin
+if (shouldRun(20, "paramediccash")) {
+  say.heading("Step 20 (paramediccash): Compiling ParamedicCash.asi...");
   const asiInput = join(cwd, "plugins", "ParamedicCash", "ParamedicCash.cpp");
   const asiOutput = join(cwd, "plugins", "ParamedicCash", "ParamedicCash.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -2473,9 +2501,9 @@ if (shouldRun(21, "paramediccash")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 22: TrafficLaw ASI Plugin
-if (shouldRun(22, "trafficlaw")) {
-  say.heading("Step 22 (trafficlaw): Compiling TrafficLaw.asi...");
+// Step 21: TrafficLaw ASI Plugin
+if (shouldRun(21, "trafficlaw")) {
+  say.heading("Step 21 (trafficlaw): Compiling TrafficLaw.asi...");
   const asiInput = join(cwd, "plugins", "TrafficLaw", "TrafficLaw.cpp");
   const asiOutput = join(cwd, "plugins", "TrafficLaw", "TrafficLaw.asi");
   const iniInput = join(cwd, "plugins", "TrafficLaw", "TrafficLaw.ini");
@@ -2487,10 +2515,10 @@ if (shouldRun(22, "trafficlaw")) {
   say.done(`  Packaged modloader/${modName}/${basename(iniInput)}`);
 }
 
-// Step 23: ShortRangeBlips ASI Plugin & Custom Blip TXDs
-if (shouldRun(23, "shortrangeblips")) {
+// Step 22: ShortRangeBlips ASI Plugin & Custom Blip TXDs
+if (shouldRun(22, "shortrangeblips")) {
   say.heading(
-    "Step 23 (shortrangeblips): Compiling ShortRangeBlips.asi & Custom Blip TXDs...",
+    "Step 22 (shortrangeblips): Compiling ShortRangeBlips.asi & Custom Blip TXDs...",
   );
   const asiInput = join(
     cwd,
@@ -2606,9 +2634,9 @@ if (shouldRun(23, "shortrangeblips")) {
   say.done(`  Packaged modloader/${modName}/${basename(graffitiTxdOutput)}`);
 }
 
-// Step 24: BatMove ASI Plugin
-if (shouldRun(24, "batmove")) {
-  say.heading("Step 24 (batmove): Compiling BatMove.asi...");
+// Step 23: BatMove ASI Plugin
+if (shouldRun(23, "batmove")) {
+  say.heading("Step 23 (batmove): Compiling BatMove.asi...");
   const asiInput = join(cwd, "plugins", "BatMove", "BatMove.cpp");
   const asiOutput = join(cwd, "plugins", "BatMove", "BatMove.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -2617,9 +2645,9 @@ if (shouldRun(24, "batmove")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 25: BusTransit ASI Plugin
-if (shouldRun(25, "bustransit")) {
-  say.heading("Step 25 (bustransit): Compiling BusTransit.asi...");
+// Step 24: BusTransit ASI Plugin
+if (shouldRun(24, "bustransit")) {
+  say.heading("Step 24 (bustransit): Compiling BusTransit.asi...");
   const asiInput = join(cwd, "plugins", "BusTransit", "BusTransit.cpp");
   const asiOutput = join(cwd, "plugins", "BusTransit", "BusTransit.asi");
   const iniInput = join(cwd, "plugins", "BusTransit", "BusTransit.ini");
@@ -2631,9 +2659,9 @@ if (shouldRun(25, "bustransit")) {
   say.done(`  Packaged modloader/${modName}/${basename(iniInput)}`);
 }
 
-// Step 26: GarageDoorFix ASI Plugin
-if (shouldRun(26, "garagedoorfix")) {
-  say.heading("Step 26 (garagedoorfix): Compiling GarageDoorFix.asi...");
+// Step 25: GarageDoorFix ASI Plugin
+if (shouldRun(25, "garagedoorfix")) {
+  say.heading("Step 25 (garagedoorfix): Compiling GarageDoorFix.asi...");
   const asiInput = join(cwd, "plugins", "GarageDoorFix", "GarageDoorFix.cpp");
   const asiOutput = join(cwd, "plugins", "GarageDoorFix", "GarageDoorFix.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -2642,9 +2670,9 @@ if (shouldRun(26, "garagedoorfix")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 27: PlayerSkinFix ASI Plugin
-if (shouldRun(27, "playerskinfix")) {
-  say.heading("Step 27 (playerskinfix): Compiling PlayerSkinFix.asi...");
+// Step 26: PlayerSkinFix ASI Plugin
+if (shouldRun(26, "playerskinfix")) {
+  say.heading("Step 26 (playerskinfix): Compiling PlayerSkinFix.asi...");
   const asiInput = join(cwd, "plugins", "PlayerSkinFix", "PlayerSkinFix.cpp");
   const asiOutput = join(cwd, "plugins", "PlayerSkinFix", "PlayerSkinFix.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -2653,9 +2681,9 @@ if (shouldRun(27, "playerskinfix")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 28: SeasonalWeather ASI Plugin & eventide_seasons.txd
-if (shouldRun(28, "seasonalweather")) {
-  say.heading("Step 28 (seasonalweather): Compiling SeasonalWeather.asi & eventide_seasons.txd...");
+// Step 27: SeasonalWeather ASI Plugin & eventide_seasons.txd
+if (shouldRun(27, "seasonalweather")) {
+  say.heading("Step 27 (seasonalweather): Compiling SeasonalWeather.asi & eventide_seasons.txd...");
   const asiInput = join(cwd, "plugins", "SeasonalWeather", "SeasonalWeather.cpp");
   const asiOutput = join(cwd, "plugins", "SeasonalWeather", "SeasonalWeather.asi");
   const txdOutput = join(cwd, "plugins", "SeasonalWeather", "eventide_seasons.txd");
@@ -2668,9 +2696,9 @@ if (shouldRun(28, "seasonalweather")) {
   say.done(`  Packaged modloader/${modName}/${basename(txdOutput)}`);
 }
 
-// Step 29: FlyableHeli ASI Plugin
-if (shouldRun(29, "flyableheli")) {
-  say.heading("Step 29 (flyableheli): Compiling FlyableHeli.asi...");
+// Step 28: FlyableHeli ASI Plugin
+if (shouldRun(28, "flyableheli")) {
+  say.heading("Step 28 (flyableheli): Compiling FlyableHeli.asi...");
   const asiInput = join(cwd, "plugins", "FlyableHeli", "FlyableHeli.cpp");
   const asiOutput = join(cwd, "plugins", "FlyableHeli", "FlyableHeli.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -2679,9 +2707,9 @@ if (shouldRun(29, "flyableheli")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 30: Graffiti ASI Plugin
-if (shouldRun(30, "graffiti_asi")) {
-  say.heading("Step 30 (graffiti_asi): Compiling Graffiti.asi...");
+// Step 29: Graffiti ASI Plugin
+if (shouldRun(29, "graffiti_asi")) {
+  say.heading("Step 29 (graffiti_asi): Compiling Graffiti.asi...");
   const asiInput = join(cwd, "plugins", "Graffiti", "Graffiti.cpp");
   const asiOutput = join(cwd, "plugins", "Graffiti", "Graffiti.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
@@ -2690,9 +2718,9 @@ if (shouldRun(30, "graffiti_asi")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 31: ClockSpeed ASI Plugin
-if (shouldRun(31, "clockspeed")) {
-  say.heading("Step 31 (clockspeed): Compiling ClockSpeed.asi...");
+// Step 30: ClockSpeed ASI Plugin
+if (shouldRun(30, "clockspeed")) {
+  say.heading("Step 30 (clockspeed): Compiling ClockSpeed.asi...");
   const asiInput = join(cwd, "plugins", "ClockSpeed", "ClockSpeed.cpp");
   const asiOutput = join(cwd, "plugins", "ClockSpeed", "ClockSpeed.asi");
   const iniInput = join(cwd, "plugins", "ClockSpeed", "ClockSpeed.ini");
@@ -2704,9 +2732,9 @@ if (shouldRun(31, "clockspeed")) {
   say.done(`  Packaged modloader/${modName}/${basename(iniInput)}`);
 }
 
-// Step 32: PistolDriveBy ASI Plugin
-if (shouldRun(32, "pistoldriveby")) {
-  say.heading("Step 32 (pistoldriveby): Compiling PistolDriveBy.asi...");
+// Step 31: PistolDriveBy ASI Plugin
+if (shouldRun(31, "pistoldriveby")) {
+  say.heading("Step 31 (pistoldriveby): Compiling PistolDriveBy.asi...");
   const asiInput = join(cwd, "plugins", "PistolDriveBy", "PistolDriveBy.cpp");
   const asiOutput = join(cwd, "plugins", "PistolDriveBy", "PistolDriveBy.asi");
   await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
