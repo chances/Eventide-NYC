@@ -48,10 +48,10 @@ while true
     then
         if $HorticMissionDone >= 3
         then
-            if not $HorticBlip == 0
+            if not $HorticBlipST == 0
             then
-                Blip.Remove($HorticBlip)
-                $HorticBlip = 0
+                Blip.Remove($HorticBlipST)
+                $HorticBlipST = 0
             end
             if not $HorticSphere == 0
             then
@@ -75,10 +75,10 @@ while true
             $GalindaMissionDone < 4
             $CultMissionDone < 4
         then
-            if not $HorticBlip == 0
+            if not $HorticBlipST == 0
             then
-                Blip.Remove($HorticBlip)
-                $HorticBlip = 0
+                Blip.Remove($HorticBlipST)
+                $HorticBlipST = 0
             end
             if not $HorticSphere == 0
             then
@@ -96,13 +96,13 @@ while true
     end
 
     // Restore Hortic contact point if unlocked or coming back from a completed / failed attempt
-    if $HorticBlip == 0
+    if $HorticBlipST == 0
     then
-        $HorticBlip = Blip.AddSpriteForContactPoint(151.72, -757.56, 29.18, RadarSprite.Kenji)
+        $HorticBlipST = Blip.AddSpriteForContactPoint(151.72, -757.56, 28.14, RadarSprite.Kenji)
     end
     if $HorticSphere == 0
     then
-        $HorticSphere = Sphere.Create(151.72, -757.56, 29.18, 1.5)
+        $HorticSphere = Sphere.Create(151.72, -757.56, 28.14, 1.5)
     end
 
     if Camera.GetFadingStatus()
@@ -122,7 +122,7 @@ while true
 
     // Wanted heat check at City Hall steps (Newport Pay 'n' Spray sprite)
     if and
-        Player.LocateAnyMeans3D($player, 151.72, -757.56, 29.18, 4.0, 4.0, 3.0, False)
+        Player.LocateAnyMeans3D($player, 151.72, -757.56, 28.14, 4.0, 4.0, 3.0, False)
         Player.IsWantedLevelGreater($player, 0)
     then
         if SprayActive == 0
@@ -150,12 +150,12 @@ while true
         Player.CanStartMission($player)
         $onmission == 0
         not Player.IsWantedLevelGreater($player, 0)
-        Player.LocateOnFoot3D($player, 151.72, -757.56, 29.18, 1.5, 1.5, 2.0, False)
+        Player.LocateOnFoot3D($player, 151.72, -757.56, 28.14, 1.5, 1.5, 2.0, False)
     then
-        if not $HorticBlip == 0
+        if not $HorticBlipST == 0
         then
-            Blip.Remove($HorticBlip)
-            $HorticBlip = 0
+            Blip.Remove($HorticBlipST)
+            $HorticBlipST = 0
         end
         if not $HorticSphere == 0
         then
@@ -213,7 +213,7 @@ while true
     else
         if and
             $onmission == 1
-            Player.LocateOnFoot3D($player, 151.72, -757.56, 29.18, 1.5, 1.5, 2.0, False)
+            Player.LocateOnFoot3D($player, 151.72, -757.56, 28.14, 1.5, 1.5, 2.0, False)
         then
             Text.Print('FUCKOFF', 4000, 1)
             wait 4000

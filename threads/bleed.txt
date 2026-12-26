@@ -855,12 +855,12 @@ while true
     end
 end
 
-// Shot 1: High above Staunton bridgehead, immediately panning toward WLSU tower
-Camera.SetFixedPosition(139.00, -923.00, 40.00, 0.0, 0.0, 0.0)
+// Shot 1: High above Staunton bridgehead, gliding north along the clear avenue toward WLSU tower
+Camera.SetFixedPosition(130.00, -923.00, 40.00, 0.0, 0.0, 0.0)
 Camera.PointAtChar($scplayer, CameraMode.FollowPed, SwitchType.JumpCut)
 wait 0
 Camera.SetInterpolationParameters(0.0, 5500)
-Camera.SetFixedPosition(165.00, -520.00, 96.00, 0.0, 0.0, 0.0)
+Camera.SetFixedPosition(118.00, -560.00, 72.00, 0.0, 0.0, 0.0)
 Camera.PointAtPoint(179.60, -300.00, 84.00, SwitchType.Interpolation)
 Text.Print('STAU1', 5500, 1)
 TIMERA = 0
@@ -876,10 +876,19 @@ while TIMERA < 5500
     end
 end
 
-// Shot 2: Sweep from WLSU tower south toward Times Square / Broadway (Torrington/Bedford Point)
+// Shot 2: Quick fade to Broadway / Times Square, gliding south along the street canyon
+Text.ClearPrints()
+Camera.SetFadingColor(40, 0, 70)
+Camera.DoFade(350, Fade.Out)
+wait 350
+Streaming.LoadScene(55.00, -870.00, 26.00)
+Camera.SetFixedPosition(55.00, -760.00, 58.00, 0.0, 0.0, 0.0)
+Camera.PointAtPoint(55.00, -1180.00, 38.00, SwitchType.JumpCut)
+Camera.DoFade(400, Fade.In)
+wait 400
 Camera.SetInterpolationParameters(0.0, 6500)
-Camera.SetFixedPosition(55.00, -980.00, 54.00, 0.0, 0.0, 0.0)
-Camera.PointAtPoint(55.00, -1180.00, 35.00, SwitchType.Interpolation)
+Camera.SetFixedPosition(55.00, -980.00, 68.00, 0.0, 0.0, 0.0)
+Camera.PointAtPoint(55.00, -1180.00, 42.00, SwitchType.Interpolation)
 Text.Print('STAU2', 6500, 1)
 TIMERA = 0
 while TIMERA < 6500
@@ -894,10 +903,10 @@ while TIMERA < 6500
     end
 end
 
-// Shot 3: Pan through Broadway / Times Square, swinging around the blocks to frame Bedford Point Cathedral
+// Shot 3: Pan south and climb along Broadway to frame the full Bedford Point Cathedral
 Camera.SetInterpolationParameters(0.0, 7000)
-Camera.SetFixedPosition(45.00, -1260.00, 56.00, 0.0, 0.0, 0.0)
-Camera.PointAtPoint(-29.00, -1102.80, 48.00, SwitchType.Interpolation)
+Camera.SetFixedPosition(45.00, -1260.00, 78.00, 0.0, 0.0, 0.0)
+Camera.PointAtPoint(-29.00, -1102.80, 52.00, SwitchType.Interpolation)
 Text.Print('STAU3', 7000, 1)
 TIMERA = 0
 while TIMERA < 7000
