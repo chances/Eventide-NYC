@@ -317,7 +317,7 @@ function RunTestDrive(Model: int, Cp1X: float, Cp1Y: float, Cp1Z: float, Cp2X: f
     if Prompt == 3
     then
         Text.PrintNow('CS_TST', 5000, 1)
-        $TIMER = 60000
+        $TIMER = 120000
         Hud.DisplayTimer($TIMER)
     else
         Text.PrintNow('CS_M7', 5000, 1)
