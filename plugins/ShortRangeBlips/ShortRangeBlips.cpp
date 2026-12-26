@@ -34,14 +34,27 @@ constexpr uintptr_t ADDR_LIMIT_RADAR_POINT = 0x004A4F30;
 constexpr uintptr_t ADDR_CALCULATE_BLIP_ALPHA = 0x004A4F90;
 constexpr uintptr_t ADDR_TRANSFORM_RADAR_TO_SCREEN = 0x004A5040;
 constexpr uintptr_t ADDR_RADAR_RANGE = 0x008E281C; // CRadar::m_radarRange
+constexpr uintptr_t ADDR_RADAR_TRACE =
+    0x006ED5E0; // CRadar::ms_RadarTrace[32] (stride 0x30)
+constexpr size_t MAX_RADAR_TRACES = 32;
+constexpr size_t RADAR_TRACE_STRIDE = 0x30;
 constexpr uintptr_t ADDR_COLLISION_IN_MEMORY =
     0x008F6250; // CCollision::ms_collisionInMemory (1=IND, 2=COM, 3=SUB)
 constexpr uintptr_t ADDR_CURR_LEVEL =
     0x00941514; // CGame::currLevel (fallback when collision == 0)
 constexpr uintptr_t ADDR_SCRIPT_SPACE = 0x0074B248; // CTheScripts::ScriptSpace
+constexpr uintptr_t ADDR_SCRIPT_SPHERE_ARRAY =
+    0x0072D108; // CTheScripts::ScriptSphereArray[16] (stride 0x18)
+constexpr size_t MAX_SCRIPT_SPHERES = 16;
+constexpr size_t SCRIPT_SPHERE_STRIDE = 0x18;
 constexpr int32_t VAR_IDX_ONMISSION = 5002;         // $onmission
 constexpr int32_t VAR_IDX_INTRO_PASSED = 5005;      // $Intro_Passed
 constexpr int32_t VAR_IDX_SPRAY_SHOP_ACTIVE = 5028; // $SprayShop_Active
+constexpr int32_t VAR_IDX_ON_CULT_MISSION = 4930;   // $OnCultMission
+constexpr int32_t VAR_IDX_CULT_MISSION_DONE = 4931; // $CultMissionDone
+constexpr int32_t VAR_IDX_CULT_BLIP = 4933;         // $CultBlip
+constexpr int32_t VAR_IDX_CULT_SPHERE = 4934;       // $CultSphere
+constexpr int32_t VAR_IDX_STAUNTON_CONTACTS = 5142; // $StauntonContactsCreated
 
 constexpr int32_t LEVEL_GENERIC = 0;
 constexpr int32_t LEVEL_INDUSTRIAL = 1;
@@ -174,6 +187,24 @@ uint8_t g_origDraw3dObjBytes[7] = {};
 char g_iniPath[MAX_PATH] = {};
 char g_txdPath[MAX_PATH] = {};
 char g_noodleTxdPath[MAX_PATH] = {};
+char g_logPath[MAX_PATH] = {};
+DWORD g_lastCultLogTick = 0;
+
+void WriteLog(const char *line) {
+  if (g_logPath[0] == '\0' || !line) {
+    return;
+  }
+  HANDLE f = CreateFileA(g_logPath, FILE_APPEND_DATA,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                         OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (f == INVALID_HANDLE_VALUE) {
+    return;
+  }
+  DWORD written = 0;
+  WriteFile(f, line, static_cast<DWORD>(std::strlen(line)), &written, nullptr);
+  WriteFile(f, "\r\n", 2, &written, nullptr);
+  CloseHandle(f);
+}
 
 CSprite2d g_busSprite{};
 bool g_busLoadAttempted = false;
@@ -290,6 +321,30 @@ void InitDefaultsAndConfig(HMODULE hModule) {
   g_busShortRange = true;
   g_drawNoodleShop = true;
   g_noodleShortRange = true;
+
+  char exePath[MAX_PATH] = {};
+  if (GetModuleFileNameA(nullptr, exePath, sizeof(exePath)) > 0) {
+    char *exeSlash = nullptr;
+    for (char *p = exePath; *p != '\0'; ++p) {
+      if (*p == '\\' || *p == '/') {
+        exeSlash = p;
+      }
+    }
+    if (exeSlash != nullptr) {
+      *(exeSlash + 1) = '\0';
+      std::snprintf(g_logPath, sizeof(g_logPath), "%sShortRangeBlips.log",
+                    exePath);
+    } else {
+      std::snprintf(g_logPath, sizeof(g_logPath), "ShortRangeBlips.log");
+    }
+    HANDLE f = CreateFileA(g_logPath, GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+      CloseHandle(f);
+    }
+    WriteLog("ShortRangeBlips initialized");
+  }
 
   char moduleDir[MAX_PATH] = {};
   if (GetModuleFileNameA(hModule, moduleDir, sizeof(moduleDir)) == 0) {
@@ -555,8 +610,99 @@ void __cdecl Hook_CoordDrawRadarSprite(uint32_t spriteId, float x, float y,
   origDrawRadarSprite(spriteId, x, y, alpha);
 }
 
+bool IsCultChainDone() {
+  const auto *scriptSpace =
+      reinterpret_cast<const int32_t *>(ADDR_SCRIPT_SPACE);
+  return scriptSpace[VAR_IDX_CULT_MISSION_DONE] >= 4;
+}
+
+void ClearOrphanedCultSpheres() {
+  const auto *scriptSpace =
+      reinterpret_cast<const int32_t *>(ADDR_SCRIPT_SPACE);
+  const int32_t cultDone = scriptSpace[VAR_IDX_CULT_MISSION_DONE];
+  const int32_t onMission = scriptSpace[VAR_IDX_ONMISSION];
+  const int32_t onCult = scriptSpace[VAR_IDX_ON_CULT_MISSION];
+  const int32_t cultBlip = scriptSpace[VAR_IDX_CULT_BLIP];
+  const int32_t cultSphere = scriptSpace[VAR_IDX_CULT_SPHERE];
+  const int32_t contacts = scriptSpace[VAR_IDX_STAUNTON_CONTACTS];
+
+  const DWORD now = GetTickCount();
+  const bool shouldLog =
+      (g_lastCultLogTick == 0 || (now - g_lastCultLogTick) >= 3000);
+  if (shouldLog) {
+    g_lastCultLogTick = now;
+    char msg[256] = {};
+    std::snprintf(msg, sizeof(msg),
+                  "[STATE] CultDone=%d OnMission=%d OnCult=%d Contacts=%d "
+                  "CultBlip=%d CultSphere=%d",
+                  cultDone, onMission, onCult, contacts, cultBlip, cultSphere);
+    WriteLog(msg);
+  }
+
+  uint8_t *base = reinterpret_cast<uint8_t *>(ADDR_SCRIPT_SPHERE_ARRAY);
+  for (size_t i = 0; i < MAX_SCRIPT_SPHERES; ++i) {
+    uint8_t *entry = base + i * SCRIPT_SPHERE_STRIDE;
+    if (entry[0] == 0) {
+      continue;
+    }
+    const uint32_t id = *reinterpret_cast<const uint32_t *>(entry + 0x04);
+    const float x = *reinterpret_cast<const float *>(entry + 0x08);
+    const float y = *reinterpret_cast<const float *>(entry + 0x0C);
+    const float z = *reinterpret_cast<const float *>(entry + 0x10);
+    const float r = *reinterpret_cast<const float *>(entry + 0x14);
+    if (shouldLog) {
+      char smsg[256] = {};
+      std::snprintf(smsg, sizeof(smsg),
+                    "  [SPHERE %zu] used=%u id=%u pos=(%.2f, %.2f, %.2f) r=%.2f",
+                    i, static_cast<unsigned>(entry[0]), id, x, y, z, r);
+      WriteLog(smsg);
+    }
+    if (cultDone >= 4) {
+      const float dx = x - 11.54f;
+      const float dy = y - (-1105.86f);
+      const float dz = z - 26.36f;
+      if (dx * dx + dy * dy <= 9.0f && dz >= -4.0f && dz <= 4.0f) {
+        entry[0] = 0;
+        *reinterpret_cast<uint32_t *>(entry + 0x04) = 0;
+        WriteLog("  -> Cleared orphaned Cult sphere!");
+      }
+    }
+  }
+
+  // Also clear any orphaned Cult contact-point/coord blip in CRadar::ms_RadarTrace
+  // (Blip.AddSpriteForContactPoint draws both the 'D' icon and the blue 3D cylinder
+  // via CRadar::Draw3dMarkers).
+  if (cultDone >= 4) {
+    uint8_t *radarBase = reinterpret_cast<uint8_t *>(ADDR_RADAR_TRACE);
+    for (size_t i = 0; i < MAX_RADAR_TRACES; ++i) {
+      uint8_t *trace = radarBase + i * RADAR_TRACE_STRIDE;
+      if (trace[0x23] == 0) {
+        continue;
+      }
+      const uint32_t blipType = *reinterpret_cast<const uint32_t *>(trace + 0x04);
+      if (blipType != 4 && blipType != 5) {
+        continue;
+      }
+      const float bx = *reinterpret_cast<const float *>(trace + 0x14);
+      const float by = *reinterpret_cast<const float *>(trace + 0x18);
+      const float dx = bx - 11.54f;
+      const float dy = by - (-1105.86f);
+      if (dx * dx + dy * dy <= 9.0f) {
+        trace[0x23] = 0;
+        *reinterpret_cast<uint16_t *>(trace + 0x2A) = 0;
+        char bmsg[160] = {};
+        std::snprintf(bmsg, sizeof(bmsg),
+                      "  -> Cleared orphaned Cult radar trace %zu (type=%u pos=(%.2f, %.2f))",
+                      i, blipType, bx, by);
+        WriteLog(bmsg);
+      }
+    }
+  }
+}
+
 void __cdecl Hook_DrawNorthAndBusStops(uint32_t spriteId, float x, float y,
                                        uint32_t alpha) {
+  ClearOrphanedCultSpheres();
   DrawBusStopBlips();
   DrawNoodleShopBlip();
   const auto origDrawRadarSprite =
@@ -566,9 +712,17 @@ void __cdecl Hook_DrawNorthAndBusStops(uint32_t spriteId, float x, float y,
 
 bool __stdcall ShouldSkipBlip(uint32_t sprite, float dist, float worldX,
                               float worldY) {
-  (void)worldY;
   if (sprite >= MAX_RADAR_SPRITE_ID) {
     return false;
+  }
+  // Hide any orphaned Cult contact blip at Bedford Point Cathedral once all
+  // 4 Cult missions are completed.
+  if (sprite == SPRITE_LOVE && IsCultChainDone()) {
+    const float dx = worldX - 11.54f;
+    const float dy = worldY - (-1105.86f);
+    if (dx * dx + dy * dy <= 9.0f) {
+      return true;
+    }
   }
   if (!g_showSprites[sprite]) {
     return true;

@@ -41,9 +41,17 @@ end
      end
  end
 
-// Clear stale blip/sphere handles restored from savegame data
-$CultBlip = 0
-$CultSphere = 0
+// Remove any blip/sphere handles restored from savegame data before re-creating them cleanly
+if not $CultBlip == 0
+then
+    Blip.Remove($CultBlip)
+    $CultBlip = 0
+end
+if not $CultSphere == 0
+then
+    Sphere.Remove($CultSphere)
+    $CultSphere = 0
+end
 $OnCultMission = 0
 
 while true
@@ -67,6 +75,19 @@ while true
         $CultMissionDone >= 4
         $OnCultMission == 1
     then
+        if $CultMissionDone >= 4
+        then
+            if not $CultBlip == 0
+            then
+                Blip.Remove($CultBlip)
+                $CultBlip = 0
+            end
+            if not $CultSphere == 0
+            then
+                Sphere.Remove($CultSphere)
+                $CultSphere = 0
+            end
+        end
         if not SprayBlip == 0
         then
             Blip.Remove(SprayBlip)
