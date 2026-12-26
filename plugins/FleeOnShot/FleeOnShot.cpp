@@ -515,9 +515,20 @@ inline bool IsVehicleHealthy(const void *veh) {
          FieldAt<float>(veh, OFF_VEH_HEALTH) > 0.0f;
 }
 
-// Phase 1 active Portland neighborhoods & corridors
-// (docs/peds_flee_road_vehicles.md)
-bool IsInActivePortlandZone(float x, float y) {
+// Active neighborhoods & corridors (docs/peds_flee_road_vehicles.md)
+bool IsInActiveFleeZone(float x, float y, float z) {
+  // Exclude the Shoreside Lift Bridge span (verticalift_bridge)
+  if (x >= -525.0f && x <= -43.0f && y >= -660.0f && y <= -600.0f) {
+    return false;
+  }
+  // Exclude the Staunton elevated Lift Bridge loop (helix_road4) while keeping
+  // the ground-level streets underneath/adjacent (e.g. Uncle BJ's at Z ~ 20.8)
+  if (x >= -25.0f && x <= 33.0f && y >= -653.0f && y <= -597.0f &&
+      z >= 25.5f) {
+    return false;
+  }
+
+  // --- Portland (Phase 1) ---
   // 1. Harwood (West of Junkyard)
   if (x >= 746.0f && x <= 1120.0f && y >= -78.2f && y <= 322.7f) {
     return true;
@@ -546,6 +557,36 @@ bool IsInActivePortlandZone(float x, float y) {
   if (x >= 1310.0f && x <= 1495.0f && y >= -512.3f && y <= -120.0f) {
     return true;
   }
+
+  // --- Staunton Island ---
+  // 8. Belleville Park (PARK)
+  if (x >= -121.6f && x <= 199.3f && y >= -1003.1f && y <= -413.1f) {
+    return true;
+  }
+  // 9. Liberty Campus (UNIVERS)
+  if (x >= 117.3f && x <= 239.3f && y >= -411.6f && y <= -61.6f) {
+    return true;
+  }
+  // 10. Newport (COM_EAS, clipped to Pay 'n' Spray & Ammu-Nation blocks,
+  //     excluding Callahan Bridge approaches)
+  if (x >= 200.1f && x <= 455.0f && y >= -790.0f && y <= -412.2f) {
+    return true;
+  }
+  // 11. Rockford (HOSPI_2, clipped west of the Porter Tunnel opening)
+  if (x >= 117.2f && x <= 260.0f && y >= -61.1f && y <= 268.9f) {
+    return true;
+  }
+
+  // --- Shoreside Vale ---
+  // 12. Pike Creek (SUB_IND)
+  if (x >= -1407.6f && x <= -812.3f && y >= -268.0f && y <= 92.8f) {
+    return true;
+  }
+  // 13. Francis Intl. Airport (AIRPORT)
+  if (x >= -1633.0f && x <= -468.6f && y >= -1344.7f && y <= -268.4f) {
+    return true;
+  }
+
   return false;
 }
 
@@ -706,7 +747,7 @@ void __fastcall Hook_VehicleInflictDamage(void *self, uintptr_t,
         FieldAt<uint8_t>(origDriver, OFF_PED_CREATED_BY) != MISSION_CHAR &&
         IsCivilianPedType(FieldAt<uint32_t>(origDriver, OFF_PED_TYPE))) {
       vehPos = GetEntityPos(self);
-      if (IsInActivePortlandZone(vehPos.x, vehPos.y)) {
+      if (IsInActiveFleeZone(vehPos.x, vehPos.y, vehPos.z)) {
         triggerCustom = true;
         maxPass = FieldAt<uint8_t>(self, OFF_VEH_MAX_PASSENGERS);
         if (maxPass > 8) {

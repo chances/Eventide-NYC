@@ -4,7 +4,7 @@ Design specification and canonical GTA III zone/neighborhood reference for _Even
 
 > [!NOTE]
 > **Status:** Implemented in [`FleeOnShot.cpp`](../plugins/FleeOnShot/FleeOnShot.cpp) (packaged as `FleeOnShot.asi`)
-> **Scope:** Portland (Phase 1) — **Staunton Island** & **Shoreside Vale** deferred to TODO below.
+> **Scope:** Portland (Phase 1) + **Staunton Island** (`PARK`, `UNIVERS`, clipped `COM_EAS`, clipped `HOSPI_2`) + **Shoreside Vale** (`SUB_IND`, `AIRPORT`)
 
 ---
 
@@ -20,7 +20,9 @@ When the player fires at and strikes an occupied **road vehicle** inside an acti
 
 ---
 
-## 2. Active Portland Regions (Phase 1)
+## 2. Active Regions
+
+### Portland (Phase 1)
 
 | Region / Neighborhood                       | Source Zone                  | Bounding Box (`X`, `Y`)                      | Notes                                                                                                                                                                                       |
 | ------------------------------------------- | ---------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -31,6 +33,22 @@ When the player fires at and strikes an occupied **road vehicle** inside an acti
 | **Callahan Point**                          | `PORT_W`                     | `X [751.7..1065.7]`, `Y [-1178.2..-958.7]`   | Full zone (Southwest Docks, contains `FISHFAC`)                                                                                                                                             |
 | **Atlantic Quays**                          | `PORT_S`                     | `X [1065.9..1501.9]`, `Y [-1251.5..-1069.9]` | Full zone (South Docks)                                                                                                                                                                     |
 | **Big S-Road & St. Mark's Bistro Corridor** | `LITTLEI` / `EASTBAY` border | `X [1310.0..1495.0]`, `Y [-512.3..-120.0]`   | Covers Marco's/St. Mark's Bistro `(1329.7, -465.7)`, north ridge road (`X = 1370.8`), S-curve road (`ind_customroad067`, `1345.8, -233.8`), and Mansion approach (`1428..1490, -220..-150`) |
+
+### Staunton Island
+
+| Region / Neighborhood | Source Zone         | Bounding Box (`X`, `Y`)                   | Notes                                                                                               |
+| --------------------- | ------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Belleville Park**   | `PARK`              | `X [-121.6..199.3]`, `Y [-1003.1..-413.1]` | Full zone; excludes Lift Bridge span (`X [-525.0..-43.0], Y [-660.0..-600.0]`) and elevated Staunton bridge loop (`helix_road4`, `X [-25.0..33.0], Y [-653.0..-597.0], Z >= 25.5`) |
+| **Liberty Campus**    | `UNIVERS`           | `X [117.3..239.3]`, `Y [-411.6..-61.6]`   | Full zone                                                                                           |
+| **Newport (Clipped)** | `COM_EAS` (clipped) | `X [200.1..455.0]`, `Y [-790.0..-412.2]`  | Covers Pay 'n' Spray (`376.0, -494.6`) & Ammu-Nation (`352.0, -711.5`); excludes Callahan Bridge approaches |
+| **Rockford (Clipped)**| `HOSPI_2` (clipped) | `X [117.2..260.0]`, `Y [-61.1..268.9]`    | Covers Carson General Hospital & north carpark; excludes Porter Tunnel opening (`294.0, 3.2`)      |
+
+### Shoreside Vale
+
+| Region / Neighborhood     | Source Zone | Bounding Box (`X`, `Y`)                     | Notes     |
+| ------------------------- | ----------- | ------------------------------------------- | --------- |
+| **Pike Creek**            | `SUB_IND`   | `X [-1407.6..-812.3]`, `Y [-268.0..92.8]`   | Full zone |
+| **Francis Intl. Airport** | `AIRPORT`   | `X [-1633.0..-468.6]`, `Y [-1344.7..-268.4]`| Covers approach roads; excludes Lift Bridge span (`X >= -525.0, Y [-660.0..-600.0]`) |
 
 ---
 
