@@ -166,6 +166,7 @@ Confirmed GTA III 1.0 addresses/globals/offset anchors used by this project's pl
 | `ADDR_PREFS_RADIO_STATION` | `0x95CDA4` | Radio.cpp |
 | `ADDR_PS_GLOBAL` | `0x8F437C` | PauseMusic.cpp, PauseRadio.cpp |
 | `ADDR_RADAR_RANGE` | `0x8E281C` | ShortRangeBlips.cpp |
+| `ADDR_RADAR_TRACE` | `0x6ED5E0` | ShortRangeBlips.cpp (`CRadar::ms_RadarTrace[32]`, stride `0x30`, `m_bInUse` `+0x23`, `m_nBlipType` `+0x04`, `m_vec2DPos` `+0x0C`, `m_vecPos` `+0x14`, `m_nBlipDisplay` `+0x2A`; verified in `gta3.exe` `CRadar::Draw3dMarkers` @ `0x4A4C70`) |
 | `ADDR_RENDER_PLAYER_CB` | `0x528B30` | PlayerSkinFix.cpp |
 | `ADDR_REPLAY_MODE` | `0x95CD5B` | BusTransit.cpp, Radio.cpp, TrafficLaw.cpp |
 | `ADDR_RESTORE_PREVIOUS_STATE` | `0x4C5E30` | WeaponSprint.cpp |
@@ -182,6 +183,7 @@ Confirmed GTA III 1.0 addresses/globals/offset anchors used by this project's pl
 | `ADDR_SAMPLE_STOP_STREAMED_FILE` | `0x5680E0` | Radio.cpp |
 | `ADDR_SAMPLE_TERMINATE` | `0x566DC0` | Radio.cpp |
 | `ADDR_SCRIPT_SPACE` | `0x74B248` | BusTransit.cpp, GarageDoorFix.cpp, Radio.cpp, SeasonalWeather.cpp, ShortRangeBlips.cpp, TrafficLaw.cpp |
+| `ADDR_SCRIPT_SPHERE_ARRAY` | `0x72D108` | ShortRangeBlips.cpp (`CTheScripts::ScriptSphereArray[16]`, stride `0x18`, verified in `gta3.exe` `CTheScripts::Init` @ `0x438E0A`) |
 | `ADDR_SCRIPTS_INIT` | `0x438790` | TrafficLaw.cpp |
 | `ADDR_SCRIPTS_PROCESS` | `0x439040` | BusTransit.cpp, TrafficLaw.cpp |
 | `ADDR_SET_BLD_CULL_FLAG` | `0x5258A0` | TrafficLaw.cpp |
