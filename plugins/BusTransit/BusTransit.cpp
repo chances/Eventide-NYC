@@ -964,9 +964,13 @@ void LogBusDiag(const char *tag, const void *veh, size_t wpIdx) {
   WriteLog(msg);
 }
 
+uintptr_t GetStreamingInfoBase() {
+  return *reinterpret_cast<const uintptr_t *>(0x407EB9);
+}
+
 bool IsModelLoaded(int32_t model) {
   const uint8_t *info = reinterpret_cast<const uint8_t *>(
-      ADDR_STREAMING_INFO +
+      GetStreamingInfoBase() +
       static_cast<uintptr_t>(model) * STREAMING_INFO_STRIDE);
   return info[0] == 1;
 }
@@ -1122,7 +1126,11 @@ bool SpawnTransitBusForStop(size_t targetWpIdx, const Vec3 &playerPos,
   spawn.x += std::cos(spawnRad) * 2.3f;
   spawn.y += std::sin(spawnRad) * 2.3f;
 
-  // Ensure no existing vehicle blocks the exact spawn location
+  // Only abort if the player's vehicle or a mission vehicle occupies the spawn
+  // point; random traffic/parked vehicles will be cleared before spawning.
+  auto findPlayerVeh =
+      reinterpret_cast<FindPlayerVehicleFn>(ADDR_FIND_PLAYER_VEHICLE);
+  const void *playerVeh = findPlayerVeh ? findPlayerVeh() : nullptr;
   const uintptr_t pool =
       *reinterpret_cast<const uintptr_t *>(ADDR_VEH_POOL_PTR);
   if (pool) {
@@ -1137,7 +1145,10 @@ bool SpawnTransitBusForStop(size_t targetWpIdx, const Vec3 &playerPos,
         continue;
       const void *other =
           reinterpret_cast<const void *>(objectsBase + i * VEHICLE_POOL_STRIDE);
-      if (Dist2D(GetEntityPos(other), spawn) < 12.0f) {
+      const bool isProtected =
+          (other == playerVeh) ||
+          (FieldAt<uint8_t>(other, OFF_VEH_CREATED_BY) == MISSION_VEHICLE);
+      if (isProtected && Dist2D(GetEntityPos(other), spawn) < 12.0f) {
         if (nowMs - g_lastDiagLogMs >= 4000) {
           g_lastDiagLogMs = nowMs;
           WriteLog("[Spawn] Blocked by nearby vehicle at spawn point");
@@ -1149,12 +1160,33 @@ bool SpawnTransitBusForStop(size_t targetWpIdx, const Vec3 &playerPos,
 
   const int32_t busModel =
       (g_useCoachAlt && (g_dispatchIndex % 2 == 1)) ? MI_COACH : MI_BUS;
-  const bool busReady = EnsureModelLoaded(busModel);
-  const bool pedReady = EnsureModelLoaded(MI_MALE01);
+  bool busReady = EnsureModelLoaded(busModel);
+  bool pedReady = EnsureModelLoaded(MI_MALE01);
+  if (!busReady || !pedReady) {
+    auto loadAll =
+        reinterpret_cast<StreamingLoadAllFn>(ADDR_STREAMING_LOAD_ALL);
+    loadAll(false);
+    busReady = IsModelLoaded(busModel);
+    pedReady = IsModelLoaded(MI_MALE01);
+  }
   if (!busReady || !pedReady) {
     if (nowMs - g_lastDiagLogMs >= 4000) {
       g_lastDiagLogMs = nowMs;
-      WriteLog("[Spawn] Waiting for bus/driver model streaming");
+      const uintptr_t streamingInfoBase = GetStreamingInfoBase();
+      const uint8_t busState = *reinterpret_cast<const uint8_t *>(
+          streamingInfoBase +
+          static_cast<uintptr_t>(busModel) * STREAMING_INFO_STRIDE);
+      const uint8_t pedState = *reinterpret_cast<const uint8_t *>(
+          streamingInfoBase +
+          static_cast<uintptr_t>(MI_MALE01) * STREAMING_INFO_STRIDE);
+      char msg[160];
+      std::snprintf(
+          msg, sizeof(msg),
+          "[Spawn] Waiting for bus/driver model streaming (base=0x%08X bus=%d:%u ped=%d:%u)",
+          static_cast<unsigned>(streamingInfoBase), busModel,
+          static_cast<unsigned>(busState), MI_MALE01,
+          static_cast<unsigned>(pedState));
+      WriteLog(msg);
     }
     return false;
   }
@@ -1197,11 +1229,24 @@ bool SpawnTransitBusForStop(size_t targetWpIdx, const Vec3 &playerPos,
   const float baseZ = (gz > -90.0f ? gz : spawn.z) + getDistBase(veh);
   const Vec3 worldSpawn{spawn.x, spawn.y, baseZ};
 
-  FieldAt<float>(veh, OFF_ENTITY_POS + 0) = worldSpawn.x;
-  FieldAt<float>(veh, OFF_ENTITY_POS + 4) = worldSpawn.y;
-  FieldAt<float>(veh, OFF_ENTITY_POS + 8) = worldSpawn.z;
+  setHeading(veh, spawnRad);
 
-  clearSpace(&worldSpawn, veh);
+  // Clear random vehicles/peds along the spawn lane before placing the bus.
+  const float fwdX = -std::sin(spawnRad);
+  const float fwdY = std::cos(spawnRad);
+  const Vec3 clearOffsets[3] = {
+      {worldSpawn.x - fwdX * 4.5f, worldSpawn.y - fwdY * 4.5f, worldSpawn.z},
+      {worldSpawn.x + fwdX * 4.5f, worldSpawn.y + fwdY * 4.5f, worldSpawn.z},
+      worldSpawn,
+  };
+  for (const Vec3 &pos : clearOffsets) {
+    FieldAt<float>(veh, OFF_ENTITY_POS + 0) = pos.x;
+    FieldAt<float>(veh, OFF_ENTITY_POS + 4) = pos.y;
+    FieldAt<float>(veh, OFF_ENTITY_POS + 8) = pos.z;
+    updateRwMat(reinterpret_cast<uint8_t *>(veh) + 4);
+    updateRwFrame(veh);
+    clearSpace(&pos, veh);
+  }
 
   uint8_t &flags50 = FieldAt<uint8_t>(veh, OFF_ENTITY_FLAGS_50);
   flags50 = (flags50 & 0x07) | (STATUS_PHYSICS << 3);
@@ -1213,10 +1258,6 @@ bool SpawnTransitBusForStop(size_t targetWpIdx, const Vec3 &playerPos,
   FieldAt<float>(veh, OFF_VEH_STEER_ANGLE) = 0.0f;
   FieldAt<float>(veh, OFF_VEH_GAS_PEDAL) = 0.0f;
   FieldAt<float>(veh, OFF_VEH_BRAKE_PEDAL) = 0.0f;
-
-  setHeading(veh, spawnRad);
-  updateRwMat(reinterpret_cast<uint8_t *>(veh) + 4);
-  updateRwFrame(veh);
 
   const uint8_t areaCode = static_cast<uint8_t>(getZoneLevel(&worldSpawn));
   FieldAt<uint8_t>(veh, OFF_VEH_AREA_CODE) = areaCode;
