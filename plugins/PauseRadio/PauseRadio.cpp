@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 
 namespace {
 
@@ -570,6 +571,7 @@ void RemoveHooks() {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     InitializeCriticalSection(&g_lock);
     g_lockInit = true;
     InitLogPath(hModule);

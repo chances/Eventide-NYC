@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 
 namespace {
 
@@ -293,6 +294,7 @@ DWORD WINAPI WatchdogThread(LPVOID) {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     LoadConfig(hModule);
     g_startTick = GetTickCount();
     FILE *f = nullptr;

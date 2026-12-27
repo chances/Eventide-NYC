@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 
 namespace {
 
@@ -1199,6 +1200,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
   if (reason == DLL_PROCESS_ATTACH) {
     g_hModule = hModule;
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     if (GetModuleFileNameW(nullptr, g_logPath, MAX_PATH) > 0) {
       wchar_t *slash = wcsrchr(g_logPath, L'\\');
       if (slash) {

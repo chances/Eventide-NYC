@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 
 namespace {
 
@@ -162,6 +163,7 @@ bool InstallClockHook() {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID /*lpReserved*/) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     InitPathsAndConfig(hModule);
     InstallClockHook();
   }

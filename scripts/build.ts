@@ -61,6 +61,8 @@ import { buildWchospitalTxd } from "./build-wchospital-txd.ts";
 const args = Deno.args;
 const isBisect = args.includes("--bisect") || args.includes("-b");
 const forceArg = args.includes("--force");
+const debugBuild =
+  args.includes("--debug") || Deno.env.get("DEBUG")?.toLowerCase() === "true";
 const skipChecks = args.includes("--skip-checks");
 const allowMainScmChange = args.includes("--allow-main-scm-change");
 const testHarnessArg = args.includes("--test-harness");
@@ -287,12 +289,19 @@ async function compileAsiIfChanged(
   extraLibs: string[] = ["user32.lib"],
   extraDepPaths: string[] = [],
 ) {
+  const sharedDebugHeader = join(cwd, "plugins", "common", "DebugWatchpoint.h");
+  const depList = [sourcePath, ...extraDepPaths];
+  if (await allExist([sharedDebugHeader])) {
+    depList.push(sharedDebugHeader);
+  }
   const depParts = await Promise.all(
-    [sourcePath, ...extraDepPaths].map(
+    depList.map(
       async (p) => `${p}\n${await sha256(await Deno.readFile(p))}`,
     ),
   );
-  const hash = await sha256(depParts.join("\n"));
+  const hash = await sha256(
+    `debug=${debugBuild ? 1 : 0}\n` + depParts.join("\n"),
+  );
   if (
     !forceArg &&
     (await allExist([outputPath])) &&
@@ -328,6 +337,7 @@ async function compileAsiIfChanged(
     "/EHsc",
     "/W4",
     "/WX",
+    ...(debugBuild ? ["/DEVENTIDE_DEBUG=1"] : []),
     ...toolchain.includes.map((dir) => `/I${dir}`),
     sourcePath,
     `/Fe:${outputPath}`,
@@ -1465,6 +1475,17 @@ if (shouldRun(10, "pauseradio")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
+// Step 10b: AudioStream (0AAC / 0AAD compat for both Classic III.CLEO and CLEO Redux)
+if (shouldRun(10, "audiostream") || shouldRun(10, "pauseradio")) {
+  say.heading("Step 10b (audiostream): Compiling AudioStream.asi...");
+  const asiInput = join(cwd, "plugins", "AudioStream", "AudioStream.cpp");
+  const asiOutput = join(cwd, "plugins", "AudioStream", "AudioStream.asi");
+  await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
+
+  await Deno.copyFile(asiOutput, join(modStagingDir, basename(asiOutput)));
+  say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
+}
+
 // Step 11: PauseMusic ASI Plugin
 if (shouldRun(11, "pausemusic")) {
   say.heading("Step 11 (pausemusic): Compiling PauseMusic.asi...");
@@ -1809,6 +1830,75 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     );
   }
 
+  const northShoresideDir = join(cwd, "src", "models", "North Shoreside");
+  const blenderExporter = join(cwd, "tools", "blender", "export_dragonff.py");
+  const easternBlend = join(northShoresideDir, "Eastern Tunnel.blend");
+  const easternDff = join(northShoresideDir, "nshore_tune.dff");
+  const easternCol = join(northShoresideDir, "nshore_tune.col");
+  if (await allExist([blenderExporter, easternBlend])) {
+    const blenderHash = await sha256(
+      [
+        await Deno.readTextFile(blenderExporter),
+        await sha256(await Deno.readFile(easternBlend)),
+      ].join("\n"),
+    );
+    if (
+      forceArg ||
+      !(await allExist([easternDff, easternCol])) ||
+      hashCache[easternBlend] !== blenderHash
+    ) {
+      let blenderExe = Deno.env.get("BLENDER") || "";
+      if (!blenderExe && Deno.build.os === "windows") {
+        const bfRoot = join(
+          Deno.env.get("ProgramFiles") || "C:\\Program Files",
+          "Blender Foundation",
+        );
+        try {
+          const dirs: string[] = [];
+          for await (const e of Deno.readDir(bfRoot)) {
+            if (e.isDirectory && e.name.startsWith("Blender")) dirs.push(e.name);
+          }
+          dirs.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+          for (const d of dirs) {
+            const candidate = join(bfRoot, d, "blender.exe");
+            if (await allExist([candidate])) {
+              blenderExe = candidate;
+              break;
+            }
+          }
+        } catch {
+          // Blender not installed in default path
+        }
+      }
+      if (blenderExe) {
+        say.heading("Exporting Eastern Tunnel.blend via Blender + DragonFF...");
+        const out = await new Deno.Command(blenderExe, {
+          args: [
+            "--background",
+            easternBlend,
+            "--python-exit-code",
+            "1",
+            "--python",
+            blenderExporter,
+            "--",
+            northShoresideDir,
+            "nshore_tune.dff",
+          ],
+          stdout: "inherit",
+          stderr: "inherit",
+        }).output();
+        if (!out.success) {
+          say.error("Blender DragonFF export failed for Eastern Tunnel.blend");
+          Deno.exit(1);
+        }
+        await saveHash(easternBlend, blenderHash);
+        say.pass("Exported nshore_tune.dff & nshore_tune.col from Eastern Tunnel.blend");
+      } else {
+        say.skip("Blender not found; reusing existing nshore_tune.dff / nshore_tune.col");
+      }
+    }
+  }
+
   const northShoresideScript = join(cwd, "scripts", "build-north-shoreside.ts");
   const northShoresideOutputs = [
     join(cwd, "data", "maps", "landne", "LANDne.col"),
@@ -1841,8 +1931,12 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     [
       await Deno.readTextFile(northShoresideScript),
       await Deno.readTextFile(join(cwd, "scripts", "ns", "core.ts")),
+      await Deno.readTextFile(join(cwd, "scripts", "ns", "ridge.ts")),
       await Deno.readTextFile(join(cwd, "scripts", "north-routes.ts")),
       await Deno.readTextFile(join(cwd, "scripts", "north-tunnels.ts")),
+      (await allExist([easternCol]))
+        ? await sha256(await Deno.readFile(easternCol))
+        : "no-eastern-col",
     ].join("\n"),
   );
   let rebuiltNorthShoreside = false;
@@ -2369,9 +2463,11 @@ if (shouldRun(19, "models")) {
       say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
+    const srcTunnelSet = new Set<string>(TUNNEL_DFFS.map((f) => f.toLowerCase()));
     const imgStagingDir = join(modStagingDir, "models", "gta3.img");
     await ensureDir(imgStagingDir);
     for (const fileName of imgFiles) {
+      if (srcTunnelSet.has(fileName.toLowerCase())) continue;
       const ext = extname(fileName).toLowerCase().slice(1);
       const modelName = basename(fileName, extname(fileName));
       if (

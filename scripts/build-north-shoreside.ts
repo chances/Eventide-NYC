@@ -2151,6 +2151,7 @@ function patchSectionLines(
 // ============================================================================
 /** Human-authored tunnel DFFs in src/models/North Shoreside/. */
 export const TUNNEL_DFFS = [
+  "nshore_tune.dff",
   "nshore_tuneb.dff",
   "nshore_tunec.dff",
   "nshore_tunw1.dff",
@@ -2659,7 +2660,20 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
     if (!hasSrcDff) {
       await Deno.writeFile(join(modelsImgDir, `${b.name}.dff`), b.dff);
     }
-    colMap.set(b.name.toLowerCase(), b.col);
+    const srcColPath = join(srcTunnelDir, `${b.name}.col`);
+    if (await fileExists(srcColPath)) {
+      const rawCol = new Uint8Array(await Deno.readFile(srcColPath));
+      if (rawCol.length >= 32) {
+        const nameBytes = new TextEncoder().encode(b.name).subarray(0, 21);
+        rawCol.fill(0, 8, 30);
+        rawCol.set(nameBytes, 8);
+        const colDv = new DataView(rawCol.buffer, rawCol.byteOffset, rawCol.byteLength);
+        colDv.setUint16(30, b.id, true);
+      }
+      colMap.set(b.name.toLowerCase(), rawCol);
+    } else {
+      colMap.set(b.name.toLowerCase(), b.col);
+    }
     totalTris += b.mesh.tris.length;
     if (!b.lod) totalColFaces += b.mesh.tris.length;
   }

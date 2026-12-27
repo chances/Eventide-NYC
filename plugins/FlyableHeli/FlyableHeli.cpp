@@ -2,6 +2,7 @@
 // into GTA III v1.0 for player-flyable helicopters (Model ID 152: maverick).
 
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 
 #include <cmath>
 #include <cstdint>
@@ -406,6 +407,7 @@ bool __fastcall Hook_MusicInitialise(void *self, uintptr_t) {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     InstallDetour(ADDR_MUSIC_INITIALISE, &Hook_MusicInitialise,
                   &g_origMusicInitialise);
   }

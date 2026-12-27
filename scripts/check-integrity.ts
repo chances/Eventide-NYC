@@ -135,6 +135,14 @@ export function validateBinaryAsset(
         );
         break;
       }
+      if (size > 55000) {
+        const nameEnd = bytes.indexOf(0, offset + 8);
+        const end = nameEnd >= offset + 8 && nameEnd < offset + 30 ? nameEnd : offset + 30;
+        const name = new TextDecoder().decode(bytes.subarray(offset + 8, end));
+        problems.push(
+          `${relPath}: COL entry "${name}" body size ${size} exceeds GTA III work_buff limit (55000 bytes, 0x00715C28..0x00723300)`,
+        );
+      }
       offset += 8 + size;
       count++;
     }

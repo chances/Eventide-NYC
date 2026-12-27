@@ -34,6 +34,12 @@ Deno.test("validateBinaryAsset validates COL and TXD headers", () => {
   const badCol = new Uint8Array(40);
   assertEquals(validateBinaryAsset("test.col", badCol).length, 1);
 
+  const oversizedCol = new Uint8Array(8 + 55001);
+  oversizedCol.set(new TextEncoder().encode("COLL"), 0);
+  new DataView(oversizedCol.buffer).setUint32(4, 55001, true);
+  oversizedCol.set(new TextEncoder().encode("too_big_mesh"), 8);
+  assertEquals(validateBinaryAsset("oversized.col", oversizedCol).length, 1);
+
   const validTxd = new Uint8Array(24);
   const view = new DataView(validTxd.buffer);
   view.setUint32(0, 0x16, true);

@@ -182,11 +182,15 @@ export interface ColMeshFace {
 }
 
 /**
- * GTA III's CFileLoader::LoadCollisionFile (0x478B20) reads each COLL chunk
- * into a fixed ~64 KB work_buff at 0x715C28; chunks > 68,420 bytes overwrite
- * Scene.camera (0x72676C) and crash the loading screen at 0x527199.
+ * GTA III's CFileLoader::LoadCollisionFile (0x478B60) reads each COLL chunk
+ * body into the fixed 55,000-byte work_buff at 0x00715C28.
+ * CSkidmarks::aSkidmarks starts immediately after at 0x00723300
+ * (0x00723300 - 0x00715C28 = 0xD6D8 = 55,000 bytes), so chunks > 55,000 bytes
+ * overwrite aSkidmarks[0].m_nLength (0x00723308), overflowing
+ * TempBufferRenderVertices during CSkidmarks::Render and crashing at 0x005BBD51.
+ * Keep generated chunks <= 54,000 bytes (1,000-byte safety margin).
  */
-export const MAX_COL_BODY_BYTES = 64000;
+export const MAX_COL_BODY_BYTES = 54000;
 
 /**
  * Area-weighted QEM half-edge collapse decimator for COL v1 meshes.
@@ -454,6 +458,26 @@ export function encodeColEntry(
   faces: ColMeshFace[],
   customBounds?: { min: Vec3; max: Vec3; radius: number; center: Vec3 },
 ): Uint8Array {
+  // Drop degenerate / zero-area / duplicate-index faces so GTA III's
+  // CColTrianglePlane::Set never divides by zero and injects NaN normals.
+  faces = faces.filter((f) => {
+    if (f.a === f.b || f.b === f.c || f.c === f.a) return false;
+    if (
+      f.a < 0 || f.b < 0 || f.c < 0 ||
+      f.a >= verts.length || f.b >= verts.length || f.c >= verts.length
+    ) {
+      return false;
+    }
+    const va = verts[f.a], vb = verts[f.b], vc = verts[f.c];
+    const ux = vb[0] - va[0], uy = vb[1] - va[1], uz = vb[2] - va[2];
+    const vx = vc[0] - va[0], vy = vc[1] - va[1], vz = vc[2] - va[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    return Number.isFinite(len) && len >= 1e-4;
+  });
+
   const fixedBytes = 24 + 40 + 4 + 4 + 4 + boxes.length * 28 + 4 + 4;
   if (fixedBytes + verts.length * 12 + faces.length * 16 > MAX_COL_BODY_BYTES) {
     const dec = decimateColMesh(verts, faces, MAX_COL_BODY_BYTES, fixedBytes);

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 
 namespace {
 
@@ -458,6 +459,7 @@ bool InstallHook() {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID /*lpReserved*/) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     InstallHook();
   }
   return TRUE;

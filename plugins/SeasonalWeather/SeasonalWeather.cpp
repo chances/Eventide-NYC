@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 
 namespace {
 
@@ -398,6 +399,7 @@ void InstallHook() {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID /*reserved*/) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     g_module = hModule;
 
     char pathBuf[MAX_PATH] = {};

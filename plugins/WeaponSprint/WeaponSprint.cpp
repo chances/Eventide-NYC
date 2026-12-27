@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
+#include "../common/DebugWatchpoint.h"
 #include "WeaponSprintMath.hpp"
 
 namespace {
@@ -620,6 +621,7 @@ void PatchWeaponSprint(HMODULE hModule) {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID /*lpReserved*/) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(hModule);
+    EventideDebug::InstallWatchpoint(hModule);
     PatchWeaponSprint(hModule);
   }
   return TRUE;
