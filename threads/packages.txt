@@ -1014,9 +1014,9 @@ then
 end
 if $PackIndex == 95
 then
-    $PackCoordX = 925.19
-    $PackCoordY = -1252.31
-    $PackCoordZ = 10.85
+    $PackCoordX = 1646.54
+    $PackCoordY = -371.22
+    $PackCoordZ = 33.39
 end
 if $PackIndex == 96
 then
