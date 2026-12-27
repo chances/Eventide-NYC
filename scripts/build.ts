@@ -34,7 +34,10 @@ import { buildCharredChinatown } from "./build-charred-chinatown.ts";
 import { buildIndustColFixes } from "./build-indust-col-fixes.ts";
 import { buildCliffAccess } from "./build-cliff-access.ts";
 import { buildPicnicStairs } from "./build-picnic-stairs.ts";
-import { buildNorthShoreside } from "./build-north-shoreside.ts";
+import {
+  buildNorthShoreside,
+  TUNNEL_DFFS,
+} from "./build-north-shoreside.ts";
 import { buildHudTxd } from "./build-hud-txd.ts";
 import { buildAmmunationBarricades } from "./build-ammunation-barricades.ts";
 import { buildWkwsAssets, WKWS_BILLBOARD_TXDS } from "./build-wkws-assets.ts";
@@ -2380,6 +2383,34 @@ if (shouldRun(19, "models")) {
       }
       await Deno.copyFile(
         join(modelsImgDir, fileName),
+        join(imgStagingDir, fileName),
+      );
+      say.done(`  Packaged modloader/${modName}/models/gta3.img/${fileName}`);
+    }
+  }
+
+  const srcTunnelDir = join(cwd, "src", "models", "North Shoreside");
+  const srcTunnelFiles: string[] = [];
+  for (const fileName of TUNNEL_DFFS) {
+    if (await allExist([join(srcTunnelDir, fileName)])) {
+      srcTunnelFiles.push(fileName);
+    }
+  }
+  if (srcTunnelFiles.length > 0) {
+    if (!step20HeadingPrinted) {
+      say.heading("Step 19 (models): Packaging model overrides...");
+      step20HeadingPrinted = true;
+    }
+    const imgStagingDir = join(modStagingDir, "models", "gta3.img");
+    await ensureDir(imgStagingDir);
+    for (const fileName of srcTunnelFiles) {
+      const modelName = basename(fileName, extname(fileName));
+      if (!shouldPackageAsset(modelName, "dff")) {
+        say.skip(`  Skipped asset: ${fileName}`);
+        continue;
+      }
+      await Deno.copyFile(
+        join(srcTunnelDir, fileName),
         join(imgStagingDir, fileName),
       );
       say.done(`  Packaged modloader/${modName}/models/gta3.img/${fileName}`);

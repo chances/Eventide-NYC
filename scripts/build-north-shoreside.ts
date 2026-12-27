@@ -2149,6 +2149,22 @@ function patchSectionLines(
 // ============================================================================
 // Main Entrypoint
 // ============================================================================
+/** Human-authored tunnel DFFs in src/models/North Shoreside/. */
+export const TUNNEL_DFFS = [
+  "nshore_tuneb.dff",
+  "nshore_tunec.dff",
+  "nshore_tunw1.dff",
+  "nshore_tunw1b.dff",
+  "nshore_tunw1c.dff",
+  "nshore_tunw1d.dff",
+  "nshore_tunw2.dff",
+  "nshore_tunw2b.dff",
+] as const;
+
+const TUNNEL_NAMES = new Set(
+  TUNNEL_DFFS.map((f) => f.slice(0, -4).toLowerCase()),
+);
+
 export async function buildNorthShoreside(repoDir: string): Promise<{
   patchedChunks: number;
   removedWalls: number;
@@ -2635,8 +2651,14 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
   let totalTris = 0;
   let totalColFaces = 0;
   const colMap = new Map<string, Uint8Array>();
+  const srcTunnelDir = join(repoDir, "src", "models", "North Shoreside");
   for (const b of tiles) {
-    await Deno.writeFile(join(modelsImgDir, `${b.name}.dff`), b.dff);
+    const hasSrcDff =
+      TUNNEL_NAMES.has(b.name.toLowerCase()) &&
+      (await fileExists(join(srcTunnelDir, `${b.name}.dff`)));
+    if (!hasSrcDff) {
+      await Deno.writeFile(join(modelsImgDir, `${b.name}.dff`), b.dff);
+    }
     colMap.set(b.name.toLowerCase(), b.col);
     totalTris += b.mesh.tris.length;
     if (!b.lod) totalColFaces += b.mesh.tris.length;

@@ -12,12 +12,13 @@ import { say } from "./log.ts";
 import { eventLine, type RunEvent } from "./run-events.ts";
 
 const gta3Base = Deno.env.get("GTA3");
+const gta3Exe = Deno.env.get("GTA3_EXE");
 if (!gta3Base) {
   say.error("GTA3 environment variable is not set in .env");
   Deno.exit(1);
 }
 
-const exePath = join(gta3Base, "gta3.exe");
+const exePath = join(gta3Base, gta3Exe ?? "gta3.exe");
 
 try {
   const stat = await Deno.stat(exePath);
@@ -62,7 +63,7 @@ async function reportExit(code: number) {
   });
   if (!diagnosis.known) {
     say.skip(
-      `The game exited with code ${code}; it wrote no log, so a crash cannot be ruled in or out`,
+      `The game exited with code ${code}; it wrote no log, so a crash cannot be ruled out`,
     );
   } else if (diagnosis.crashed) {
     say.error(`The game crashed: ${diagnosis.signs.join("; ")}`);
