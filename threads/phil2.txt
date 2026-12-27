@@ -40,7 +40,7 @@ wait 100
 
 if Char.IsInAnyCar($scplayer)
 then
-    Char.WarpFromCarToCoord($scplayer, 106.50, 152.00, 11.50)
+    Char.WarpFromCarToCoord($scplayer, 137.51, 187.26, 10.49)
 end
 
 Streaming.RequestModel(#ARMY)
@@ -63,22 +63,22 @@ while true
     end
 end
 
-// Briefing Setup outside Phil's Army Surplus
+// Briefing Setup inside Phil's Army Surplus
 Hud.SwitchWidescreen(True)
 Player.SetControl($player, False)
-World.ClearArea(106.50, 154.50, 11.50, 12.0, True)
-$PhilGateG1 = Char.Create(PedType.CivMale, #ARMY, 106.50, 156.20, 11.50)
+World.ClearArea(137.51, 189.96, 10.49, 12.0, True)
+$PhilGateG1 = Char.Create(PedType.CivMale, #ARMY, 137.51, 191.46, 10.49)
 Char.SetObjNoObj($PhilGateG1)
 Char.SetHeading($PhilGateG1, 180.0)
-Player.SetCoordinates($player, 106.50, 153.20, 11.50)
+Player.SetCoordinates($player, 137.51, 188.46, 10.49)
 Player.SetHeading($player, 0.0)
 wait 0
 Char.SetHeading($PhilGateG1, 180.0)
 Char.SetObjWaitOnFoot($PhilGateG1)
 Char.TurnToFacePlayer($PhilGateG1, $player)
 
-Camera.SetFixedPosition(109.20, 151.40, 12.80, 0.0, 0.0, 0.0)
-Camera.PointAtPoint(106.50, 155.00, 12.10, SwitchType.JumpCut)
+Camera.SetFixedPosition(140.21, 186.66, 12.20, 0.0, 0.0, 0.0)
+Camera.PointAtPoint(137.51, 190.26, 11.50, SwitchType.JumpCut)
 Camera.DoFade(800, Fade.In)
 wait 800
 
@@ -204,8 +204,8 @@ while true
         Case2 == 0
         $PhilGX == 0
     then
-        $PhilBlip3 = Blip.AddForCoord(106.50, 154.50, 11.50)
-        $PhilGX = Sphere.Create(106.50, 154.50, 11.50, 1.5)
+        $PhilBlip3 = Blip.AddForCoord(137.51, 188.46, 11.53)
+        $PhilGX = Sphere.Create(137.51, 188.46, 11.53, 1.5)
         Text.Print('PH2RET', 5000, 1)
     end
 
@@ -213,7 +213,7 @@ while true
         Case1 == 0
         Case2 == 0
     then
-        if Player.LocateAnyMeans3D($player, 106.50, 154.50, 11.50, 2.0, 2.0, 2.5, False)
+        if Player.LocateAnyMeans3D($player, 137.51, 188.46, 11.53, 2.0, 2.0, 2.5, False)
         then
             break
         end

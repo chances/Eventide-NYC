@@ -34,7 +34,7 @@ wait 100
 
 if Char.IsInAnyCar($scplayer)
 then
-    Char.WarpFromCarToCoord($scplayer, 106.50, 152.00, 11.50)
+    Char.WarpFromCarToCoord($scplayer, 137.51, 187.26, 10.49)
 end
 
 Streaming.RequestModel(#ARMY)
@@ -55,22 +55,22 @@ while true
     end
 end
 
-// Briefing Setup outside Phil's Army Surplus
+// Briefing Setup inside Phil's Army Surplus
 Hud.SwitchWidescreen(True)
 Player.SetControl($player, False)
-World.ClearArea(106.50, 154.50, 11.50, 10.0, True)
-Vance = Char.Create(PedType.CivMale, #ARMY, 106.50, 156.20, 11.50)
+World.ClearArea(137.51, 189.96, 10.49, 10.0, True)
+Vance = Char.Create(PedType.CivMale, #ARMY, 137.51, 191.46, 10.49)
 Char.SetObjNoObj(Vance)
 Char.SetHeading(Vance, 180.0)
-Player.SetCoordinates($player, 106.50, 153.20, 11.50)
+Player.SetCoordinates($player, 137.51, 188.46, 10.49)
 Player.SetHeading($player, 0.0)
 wait 0
 Char.SetHeading(Vance, 180.0)
 Char.SetObjWaitOnFoot(Vance)
 Char.TurnToFacePlayer(Vance, $player)
 
-Camera.SetFixedPosition(109.20, 151.40, 12.80, 0.0, 0.0, 0.0)
-Camera.PointAtPoint(106.50, 155.00, 12.10, SwitchType.JumpCut)
+Camera.SetFixedPosition(140.21, 186.66, 12.20, 0.0, 0.0, 0.0)
+Camera.PointAtPoint(137.51, 190.26, 11.50, SwitchType.JumpCut)
 Camera.DoFade(800, Fade.In)
 wait 800
 
@@ -236,11 +236,11 @@ Pickup.Remove(KeyPickup)
 KeyPickup = 0
 
 // Phase 2: Return keycard to Corporal Vance outside Phil's Surplus
-$PhilBlip3 = Blip.AddForCoord(106.50, 154.50, 11.50)
-DropSphere = Sphere.Create(106.50, 154.50, 11.50, 1.5)
+$PhilBlip3 = Blip.AddForCoord(137.51, 188.46, 11.53)
+DropSphere = Sphere.Create(137.51, 188.46, 11.53, 1.5)
 Text.Print('PH1RET', 5000, 1)
 
-while not Player.LocateAnyMeans3D($player, 106.50, 154.50, 11.50, 2.0, 2.0, 2.5, False)
+while not Player.LocateAnyMeans3D($player, 137.51, 188.46, 11.53, 2.0, 2.0, 2.5, False)
     wait 50
     if not Player.IsPlaying($player)
     then
