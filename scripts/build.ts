@@ -52,6 +52,7 @@ import { buildGangPedAssets, GANG_PED_SPECS } from "./build-gang-peds.ts";
 import { buildClothesPickupAssets } from "./build-clothes-pickup.ts";
 import { buildSaveCdAssets } from "./build-savecd-assets.ts";
 import { buildCedarGarageDoor } from "./build-cedar-garage-door.ts";
+import { buildWchospitalTxd } from "./build-wchospital-txd.ts";
 
 // Bisection / filtering arguments
 const args = Deno.args;
@@ -1859,6 +1860,25 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     say.pass(
       `Generated ${res.tiles} DFFs (${res.totalTris} tris, ${res.totalColFaces} COL faces) & patched ${res.patchedChunks} LANDne.col chunks (removedWalls=${res.removedWalls}, restoredFaces=${res.restoredFaces})`,
     );
+  }
+
+  const wcHospitalTxdScript = join(cwd, "scripts", "build-wchospital-txd.ts");
+  const wcHospitalTxdOutputs = [
+    join(cwd, "data", "models", "gta3.img", "wchospital.txd"),
+  ];
+  const wcHospitalTxdHash = await sha256(
+    await Deno.readFile(wcHospitalTxdScript),
+  );
+  if (
+    forceArg ||
+    rebuiltNorthShoreside ||
+    !(await allExist(wcHospitalTxdOutputs)) ||
+    hashCache[wcHospitalTxdScript] !== wcHospitalTxdHash
+  ) {
+    say.heading("Generating Westchester County Hospital TXD (wchospital.txd)...");
+    const res = await buildWchospitalTxd(cwd);
+    await saveHash(wcHospitalTxdScript, wcHospitalTxdHash);
+    say.pass(`Generated wchospital.txd (${res.bytes} bytes)`);
   }
 
   const cedarDoorScript = join(cwd, "scripts", "build-cedar-garage-door.ts");
