@@ -55,7 +55,7 @@ export const MANAGED_OBJ_SPECS: ObjSpec[] = [
   gndSpec(3169, "nshore_rd03"),
   gndSpec(3170, "nshore_rd04"),
   { id: 3171, name: "LODnshorrd", txd: "generic", drawDist: 2000, lod: true },
-  { id: 3172, name: "wchospital", txd: "hospital2", drawDist: 299, lod: false },
+  { id: 3172, name: "wchospital", txd: "wchospital", drawDist: 299, lod: false },
   { id: 3173, name: "LODospital", txd: "indust1", drawDist: 1000, lod: true },
   { id: 3177, name: "nshore_app01", txd: "generic", drawDist: 299, lod: false },
   { id: 3178, name: "nshore_plug", txd: "generic", drawDist: 150, lod: false },
