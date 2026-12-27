@@ -6,6 +6,8 @@ But what about (Benny)[https://www.youtube.com/watch?v=z6FLzjhxudQ]? He just wan
 
 Build a Work mechanic for King of the Frosties that advances time by 6 hours.
 
+Move anything unrelated to traffic outside of TrafficLaw.
+
 ## Police Scanner Implementation Plan
 
 ### Design Summary
