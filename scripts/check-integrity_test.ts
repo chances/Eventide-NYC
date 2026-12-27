@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { lintScripts } from "./lint-scripts.ts";
-import { checkStringsFxt, validateBinaryAsset } from "./check-integrity.ts";
+import { checkMainScmFreeze, checkStringsFxt, validateBinaryAsset } from "./check-integrity.ts";
+import { join } from "@std/path";
 
 Deno.test("lintScripts catches Alloc slot collisions and ~s~ tokens", () => {
   const problems = lintScripts({
@@ -38,4 +39,22 @@ Deno.test("validateBinaryAsset validates COL and TXD headers", () => {
   view.setUint32(0, 0x16, true);
   view.setUint32(4, 12, true);
   assertEquals(validateBinaryAsset("test.txd", validTxd), []);
+});
+
+Deno.test("checkMainScmFreeze stores and verifies SHA-256 in dist/.build-cache.json", async () => {
+  const tmp = await Deno.makeTempDir();
+  try {
+    const mainPath = join(tmp, "main.scm");
+    await Deno.writeFile(mainPath, new Uint8Array([1, 2, 3, 4]));
+    assertEquals(await checkMainScmFreeze(tmp, false), []);
+    assertEquals(await checkMainScmFreeze(tmp, false), []);
+
+    await Deno.writeFile(mainPath, new Uint8Array([1, 2, 3, 5]));
+    assertEquals((await checkMainScmFreeze(tmp, false)).length, 1);
+
+    assertEquals(await checkMainScmFreeze(tmp, true), []);
+    assertEquals(await checkMainScmFreeze(tmp, false), []);
+  } finally {
+    await Deno.remove(tmp, { recursive: true });
+  }
 });

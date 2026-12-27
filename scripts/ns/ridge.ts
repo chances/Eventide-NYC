@@ -181,6 +181,271 @@ export interface ColMeshFace {
   flag: number;
 }
 
+/**
+ * GTA III's CFileLoader::LoadCollisionFile (0x478B20) reads each COLL chunk
+ * into a fixed ~64 KB work_buff at 0x715C28; chunks > 68,420 bytes overwrite
+ * Scene.camera (0x72676C) and crash the loading screen at 0x527199.
+ */
+export const MAX_COL_BODY_BYTES = 64000;
+
+/**
+ * Area-weighted QEM half-edge collapse decimator for COL v1 meshes.
+ * Locks chunk boundary vertices so adjacent terrain seams stay crack-free,
+ * rejects normal-flipping collapses, and removes only the lowest-error
+ * interior edges until the encoded COLL body fits within `maxBodyBytes`.
+ */
+export function decimateColMesh(
+  srcVerts: Vec3[],
+  srcFaces: ColMeshFace[],
+  maxBodyBytes: number,
+  fixedBytes: number,
+): { verts: Vec3[]; faces: ColMeshFace[]; collapsed: number; maxErr: number } {
+  const estimateSize = (nv: number, nf: number) => fixedBytes + nv * 12 + nf * 16;
+  if (estimateSize(srcVerts.length, srcFaces.length) <= maxBodyBytes) {
+    return { verts: srcVerts, faces: srcFaces, collapsed: 0, maxErr: 0 };
+  }
+
+  const verts = srcVerts.map((v) => [v[0], v[1], v[2]] as Vec3);
+  const faces = srcFaces.map((f) => ({ ...f }));
+  const vAlive = new Uint8Array(verts.length).fill(1);
+  const fAlive = new Uint8Array(faces.length).fill(1);
+
+  // Deduplicate exact-coincident vertices? Only track boundary via edge counts.
+  const edgeKey = (a: number, b: number) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const edgeCounts = new Map<string, number>();
+  const vertFaces: number[][] = Array.from({ length: verts.length }, () => []);
+
+  for (let fi = 0; fi < faces.length; fi++) {
+    const f = faces[fi];
+    if (f.a === f.b || f.b === f.c || f.c === f.a) {
+      fAlive[fi] = 0;
+      continue;
+    }
+    vertFaces[f.a].push(fi);
+    vertFaces[f.b].push(fi);
+    vertFaces[f.c].push(fi);
+    for (const ek of [edgeKey(f.a, f.b), edgeKey(f.b, f.c), edgeKey(f.c, f.a)]) {
+      edgeCounts.set(ek, (edgeCounts.get(ek) ?? 0) + 1);
+    }
+  }
+
+  const vLocked = new Uint8Array(verts.length);
+  for (const [ek, count] of edgeCounts) {
+    if (count === 1) {
+      const sep = ek.indexOf("|");
+      const a = Number(ek.slice(0, sep));
+      const b = Number(ek.slice(sep + 1));
+      vLocked[a] = 1;
+      vLocked[b] = 1;
+    }
+  }
+
+  // Symmetric 4x4 quadric stored as 10 floats:
+  // [a2, ab, ac, ad, b2, bc, bd, c2, cd, d2]
+  const Q = new Float64Array(verts.length * 10);
+  const addPlane = (vi: number, nx: number, ny: number, nz: number, d: number, w: number) => {
+    const o = vi * 10;
+    Q[o + 0] += w * nx * nx;
+    Q[o + 1] += w * nx * ny;
+    Q[o + 2] += w * nx * nz;
+    Q[o + 3] += w * nx * d;
+    Q[o + 4] += w * ny * ny;
+    Q[o + 5] += w * ny * nz;
+    Q[o + 6] += w * ny * d;
+    Q[o + 7] += w * nz * nz;
+    Q[o + 8] += w * nz * d;
+    Q[o + 9] += w * d * d;
+  };
+  const evalQ = (u: number, v: number, p: Vec3): number => {
+    const ou = u * 10, ov = v * 10;
+    const x = p[0], y = p[1], z = p[2];
+    const q0 = Q[ou + 0] + Q[ov + 0], q1 = Q[ou + 1] + Q[ov + 1], q2 = Q[ou + 2] + Q[ov + 2], q3 = Q[ou + 3] + Q[ov + 3];
+    const q4 = Q[ou + 4] + Q[ov + 4], q5 = Q[ou + 5] + Q[ov + 5], q6 = Q[ou + 6] + Q[ov + 6];
+    const q7 = Q[ou + 7] + Q[ov + 7], q8 = Q[ou + 8] + Q[ov + 8], q9 = Q[ou + 9] + Q[ov + 9];
+    const e =
+      q0 * x * x + 2 * q1 * x * y + 2 * q2 * x * z + 2 * q3 * x +
+      q4 * y * y + 2 * q5 * y * z + 2 * q6 * y +
+      q7 * z * z + 2 * q8 * z + q9;
+    return Math.max(0, e);
+  };
+
+  for (let fi = 0; fi < faces.length; fi++) {
+    if (!fAlive[fi]) continue;
+    const f = faces[fi];
+    const va = verts[f.a], vb = verts[f.b], vc = verts[f.c];
+    const ux = vb[0] - va[0], uy = vb[1] - va[1], uz = vb[2] - va[2];
+    const vx = vc[0] - va[0], vy = vc[1] - va[1], vz = vc[2] - va[2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    const area2 = Math.hypot(cx, cy, cz);
+    if (area2 < 1e-8) continue;
+    const nx = cx / area2, ny = cy / area2, nz = cz / area2;
+    const d = -(nx * va[0] + ny * va[1] + nz * va[2]);
+    // Weight by triangle area so flat wide quads carry proportional importance
+    const w = area2 * 0.5;
+    addPlane(f.a, nx, ny, nz, d, w);
+    addPlane(f.b, nx, ny, nz, d, w);
+    addPlane(f.c, nx, ny, nz, d, w);
+  }
+
+  let liveVerts = verts.length;
+  let liveFaces = 0;
+  for (let i = 0; i < fAlive.length; i++) liveFaces += fAlive[i];
+
+  // Min-heap of candidate half-edge collapses { u -> v } (v stays at verts[v])
+  type Cand = { cost: number; u: number; v: number; vu: number; vv: number };
+  const ver = new Uint32Array(verts.length);
+  const heap: Cand[] = [];
+  const push = (c: Cand) => {
+    heap.push(c);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p].cost <= heap[i].cost) break;
+      const tmp = heap[p]; heap[p] = heap[i]; heap[i] = tmp;
+      i = p;
+    }
+  };
+  const pop = (): Cand | undefined => {
+    if (heap.length === 0) return undefined;
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      heap[0] = last;
+      let i = 0;
+      const n = heap.length;
+      while (true) {
+        let m = i;
+        const l = i * 2 + 1, r = l + 1;
+        if (l < n && heap[l].cost < heap[m].cost) m = l;
+        if (r < n && heap[r].cost < heap[m].cost) m = r;
+        if (m === i) break;
+        const tmp = heap[i]; heap[i] = heap[m]; heap[m] = tmp;
+        i = m;
+      }
+    }
+    return top;
+  };
+
+  const enqueueEdge = (a: number, b: number) => {
+    if (!vAlive[a] || !vAlive[b] || a === b) return;
+    if (!vLocked[a]) {
+      push({ cost: evalQ(a, b, verts[b]), u: a, v: b, vu: ver[a], vv: ver[b] });
+    }
+    if (!vLocked[b]) {
+      push({ cost: evalQ(b, a, verts[a]), u: b, v: a, vu: ver[b], vv: ver[a] });
+    }
+  };
+
+  const seenInit = new Set<string>();
+  for (let fi = 0; fi < faces.length; fi++) {
+    if (!fAlive[fi]) continue;
+    const f = faces[fi];
+    for (const [a, b] of [[f.a, f.b], [f.b, f.c], [f.c, f.a]]) {
+      const ek = edgeKey(a, b);
+      if (seenInit.has(ek)) continue;
+      seenInit.add(ek);
+      enqueueEdge(a, b);
+    }
+  }
+
+  const wouldFlip = (u: number, v: number): boolean => {
+    const pv = verts[v];
+    for (const fi of vertFaces[u]) {
+      if (!fAlive[fi]) continue;
+      const f = faces[fi];
+      if (f.a === v || f.b === v || f.c === v) continue;
+      const a0 = verts[f.a], b0 = verts[f.b], c0 = verts[f.c];
+      const ox = (b0[1] - a0[1]) * (c0[2] - a0[2]) - (b0[2] - a0[2]) * (c0[1] - a0[1]);
+      const oy = (b0[2] - a0[2]) * (c0[0] - a0[0]) - (b0[0] - a0[0]) * (c0[2] - a0[2]);
+      const oz = (b0[0] - a0[0]) * (c0[1] - a0[1]) - (b0[1] - a0[1]) * (c0[0] - a0[0]);
+      const olen = Math.hypot(ox, oy, oz);
+      if (olen < 1e-8) continue;
+      const a1 = f.a === u ? pv : a0;
+      const b1 = f.b === u ? pv : b0;
+      const c1 = f.c === u ? pv : c0;
+      const nx = (b1[1] - a1[1]) * (c1[2] - a1[2]) - (b1[2] - a1[2]) * (c1[1] - a1[1]);
+      const ny = (b1[2] - a1[2]) * (c1[0] - a1[0]) - (b1[0] - a1[0]) * (c1[2] - a1[2]);
+      const nz = (b1[0] - a1[0]) * (c1[1] - a1[1]) - (b1[1] - a1[1]) * (c1[0] - a1[0]);
+      const nlen = Math.hypot(nx, ny, nz);
+      if (nlen < 1e-8) return true;
+      const dot = (ox * nx + oy * ny + oz * nz) / (olen * nlen);
+      if (dot < 0.25) return true;
+    }
+    return false;
+  };
+
+  let collapsed = 0;
+  let maxErr = 0;
+  while (estimateSize(liveVerts, liveFaces) > maxBodyBytes) {
+    const c = pop();
+    if (!c) break;
+    if (c.vu !== ver[c.u] || c.vv !== ver[c.v]) continue;
+    if (!vAlive[c.u] || !vAlive[c.v] || vLocked[c.u] || c.u === c.v) continue;
+    if (wouldFlip(c.u, c.v)) continue;
+
+    // Merge quadric into v, remove u
+    const ou = c.u * 10, ov = c.v * 10;
+    for (let k = 0; k < 10; k++) Q[ov + k] += Q[ou + k];
+    vAlive[c.u] = 0;
+    ver[c.u]++;
+    ver[c.v]++;
+    liveVerts--;
+    collapsed++;
+    if (c.cost > maxErr) maxErr = c.cost;
+
+    const uFaces = vertFaces[c.u];
+    const vFaceSet = new Set(vertFaces[c.v]);
+    const neighbors = new Set<number>();
+    for (const fi of uFaces) {
+      if (!fAlive[fi]) continue;
+      const f = faces[fi];
+      if (f.a === c.u) f.a = c.v;
+      if (f.b === c.u) f.b = c.v;
+      if (f.c === c.u) f.c = c.v;
+      if (f.a === f.b || f.b === f.c || f.c === f.a) {
+        fAlive[fi] = 0;
+        liveFaces--;
+      } else {
+        if (!vFaceSet.has(fi)) {
+          vertFaces[c.v].push(fi);
+          vFaceSet.add(fi);
+        }
+        for (const nv of [f.a, f.b, f.c]) {
+          if (nv !== c.v && vAlive[nv]) neighbors.add(nv);
+        }
+      }
+    }
+    vertFaces[c.u] = [];
+    for (const nv of neighbors) enqueueEdge(c.v, nv);
+  }
+
+  // Compact surviving vertices and faces
+  const remap = new Int32Array(verts.length).fill(-1);
+  const outVerts: Vec3[] = [];
+  const outFaces: ColMeshFace[] = [];
+  for (let fi = 0; fi < faces.length; fi++) {
+    if (!fAlive[fi]) continue;
+    const f = faces[fi];
+    for (const vi of [f.a, f.b, f.c]) {
+      if (remap[vi] < 0) {
+        remap[vi] = outVerts.length;
+        outVerts.push(verts[vi]);
+      }
+    }
+    outFaces.push({
+      a: remap[f.a],
+      b: remap[f.b],
+      c: remap[f.c],
+      mat: f.mat,
+      flag: f.flag,
+    });
+  }
+
+  return { verts: outVerts, faces: outFaces, collapsed, maxErr };
+}
+
 export function encodeColEntry(
   modelName: string,
   modelId: number,
@@ -189,6 +454,13 @@ export function encodeColEntry(
   faces: ColMeshFace[],
   customBounds?: { min: Vec3; max: Vec3; radius: number; center: Vec3 },
 ): Uint8Array {
+  const fixedBytes = 24 + 40 + 4 + 4 + 4 + boxes.length * 28 + 4 + 4;
+  if (fixedBytes + verts.length * 12 + faces.length * 16 > MAX_COL_BODY_BYTES) {
+    const dec = decimateColMesh(verts, faces, MAX_COL_BODY_BYTES, fixedBytes);
+    verts = dec.verts;
+    faces = dec.faces;
+  }
+
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   for (const [x, y, z] of verts) {

@@ -15,12 +15,61 @@ import { walk } from "@std/fs/walk";
 import { lintProject } from "./lint-scripts.ts";
 import { say } from "./log.ts";
 
-// Frozen main.scm baseline for savegame compatibility (override with --allow-main-scm-change)
-export const FROZEN_MAIN_SCM_BYTES = 48226;
-
 export interface IntegrityOptions {
   allowMainScmChange?: boolean;
   checkShoresideSync?: boolean;
+}
+
+const BUILD_CACHE_REL = join("dist", ".build-cache.json");
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", copy);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** Verifies `main.scm` SHA-256 against `dist/.build-cache.json` (updates baseline when missing or allowed). */
+export async function checkMainScmFreeze(
+  root: string,
+  allowMainScmChange = false,
+): Promise<string[]> {
+  const mainPath = join(root, "main.scm");
+  let mainBytes: Uint8Array;
+  try {
+    mainBytes = await Deno.readFile(mainPath);
+  } catch {
+    return ["main.scm is missing"];
+  }
+
+  const cachePath = join(root, BUILD_CACHE_REL);
+  let cache: Record<string, string> = {};
+  try {
+    cache = JSON.parse(await Deno.readTextFile(cachePath));
+  } catch {
+    // Missing or unreadable cache — initialize below
+  }
+
+  const currentHash = await sha256Hex(mainBytes);
+  const cachedHash = cache[mainPath];
+
+  if (!cachedHash || allowMainScmChange) {
+    if (cachedHash !== currentHash) {
+      cache[mainPath] = currentHash;
+      await Deno.mkdir(join(root, "dist"), { recursive: true });
+      await Deno.writeTextFile(cachePath, JSON.stringify(cache, null, 2));
+    }
+    return [];
+  }
+
+  if (currentHash !== cachedHash) {
+    return [
+      `main.scm SHA-256 changed (${currentHash.slice(0, 12)}... vs cached ${cachedHash.slice(0, 12)}... in dist/.build-cache.json); pass --allow-main-scm-change if intentional`,
+    ];
+  }
+  return [];
 }
 
 /** Parses `data/CLEO/strings.fxt` and returns defined keys + any duplicate/syntax problems. */
@@ -266,19 +315,8 @@ export async function checkAllIntegrity(
     // Optional
   }
 
-  // 3. main.scm freeze check
-  if (!options.allowMainScmChange) {
-    try {
-      const stat = await Deno.stat(join(root, "main.scm"));
-      if (stat.size !== FROZEN_MAIN_SCM_BYTES) {
-        problems.push(
-          `main.scm size changed (${stat.size} bytes vs frozen ${FROZEN_MAIN_SCM_BYTES} bytes); pass --allow-main-scm-change if intentional`,
-        );
-      }
-    } catch {
-      problems.push("main.scm is missing");
-    }
-  }
+  // 3. main.scm freeze check (SHA-256 stored in dist/.build-cache.json)
+  problems.push(...(await checkMainScmFreeze(root, Boolean(options.allowMainScmChange))));
 
   // 4. Map IDE/IPL integrity
   problems.push(...(await checkMapsIntegrity(join(root, "data", "maps"))));

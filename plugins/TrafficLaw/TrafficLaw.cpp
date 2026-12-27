@@ -68,12 +68,21 @@ constexpr int32_t MAX_CAR_PATH_LINKS = 2336;
 constexpr int32_t MAX_PATH_CONNECTIONS = 20520;
 
 // Pool capacity push-imm32 immediates inside CPools::Initialise (0x4A1770)
+constexpr uintptr_t ADDR_PTRNODE_POOL_LIMIT_IMM = 0x4A177F; // stock: 30000 (0x7530)
+constexpr uintptr_t ADDR_ENTRYINFO_POOL_LIMIT_IMM = 0x4A179C; // stock: 5400 (0x1518)
+constexpr uintptr_t ADDR_BUILDING_POOL_LIMIT_IMM = 0x4A17F0; // stock: 5500 (0x157C)
 constexpr uintptr_t ADDR_TREADABLE_POOL_LIMIT_IMM = 0x4A180D; // stock: 1214 (0x4BE)
 constexpr uintptr_t ADDR_OBJECT_POOL_LIMIT_IMM = 0x4A182A; // stock: 450 (0x1C2)
 constexpr uintptr_t ADDR_DUMMY_POOL_LIMIT_IMM = 0x4A1847; // stock: 2802 (0xAF2)
+constexpr uint32_t STOCK_PTRNODE_POOL_LIMIT = 30000;
+constexpr uint32_t STOCK_ENTRYINFO_POOL_LIMIT = 5400;
+constexpr uint32_t STOCK_BUILDING_POOL_LIMIT = 5500;
 constexpr uint32_t STOCK_TREADABLE_POOL_LIMIT = 1214;
 constexpr uint32_t STOCK_OBJECT_POOL_LIMIT = 450;
 constexpr uint32_t STOCK_DUMMY_POOL_LIMIT = 2802;
+constexpr uint32_t TARGET_PTRNODE_POOL_LIMIT = 90000;
+constexpr uint32_t TARGET_ENTRYINFO_POOL_LIMIT = 16000;
+constexpr uint32_t TARGET_BUILDING_POOL_LIMIT = 24000;
 constexpr uint32_t TARGET_TREADABLE_POOL_LIMIT = 1250;
 constexpr uint32_t TARGET_OBJECT_POOL_LIMIT = 1000;
 constexpr uint32_t TARGET_DUMMY_POOL_LIMIT = 8192;
@@ -596,6 +605,12 @@ void ApplyPoolLimits() {
   // Adding Streetlamp1/Streetlamp2/lampost_coast/fencesmallb/mailboxes/
   // guardrails/fences/speedsigns to object.dat converts hundreds of map props
   // into CDummyObject entries and overflows stock DummyPool (2802).
+  RaisePoolLimitImm(ADDR_PTRNODE_POOL_LIMIT_IMM, STOCK_PTRNODE_POOL_LIMIT,
+                    TARGET_PTRNODE_POOL_LIMIT, "PtrNodePool");
+  RaisePoolLimitImm(ADDR_ENTRYINFO_POOL_LIMIT_IMM, STOCK_ENTRYINFO_POOL_LIMIT,
+                    TARGET_ENTRYINFO_POOL_LIMIT, "EntryInfoNodePool");
+  RaisePoolLimitImm(ADDR_BUILDING_POOL_LIMIT_IMM, STOCK_BUILDING_POOL_LIMIT,
+                    TARGET_BUILDING_POOL_LIMIT, "BuildingPool");
   RaisePoolLimitImm(ADDR_TREADABLE_POOL_LIMIT_IMM, STOCK_TREADABLE_POOL_LIMIT,
                     TARGET_TREADABLE_POOL_LIMIT, "TreadablePool");
   RaisePoolLimitImm(ADDR_OBJECT_POOL_LIMIT_IMM, STOCK_OBJECT_POOL_LIMIT,
