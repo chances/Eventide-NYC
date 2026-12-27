@@ -344,6 +344,7 @@ objs
 3262, graffiti_tag_marie, graffiti_tag_marie, 1, 160, 4
 3263, forsalesign_ind, forsalesign_ind, 1, 200, 0
 3264, savecd, savecd, 1, 100, 0
+3250, fishstall3_chr, fishm_chr, 2, 46, 46, 0
 3251, fishstall4_chr, fishm_chr, 2, 46, 46, 0
 3252, fishstall4_des, fishm_chr, 2, 46, 46, 0
 3253, chn_awning_chr, china2chr, 1, 95, 0
@@ -359,7 +360,6 @@ objs
 3274, spraycan, spraycan, 1, 160, 4
 3275, clothespick, clothespick, 1, 160, 4
 3276, tonipick, tonipick, 1, 160, 4
-3277, cedargaragedoor, colmansion, 1, 200, 0
 3153, nshore_gnd01, generic, 1, 299, 0
 3154, nshore_gnd02, generic, 1, 299, 0
 3155, nshore_gnd03, generic, 1, 299, 0
@@ -412,6 +412,7 @@ objs
 3187, nshore_tune, nshoretun, 1, 299, 0
 3188, nshore_tuneb, nshoretun, 1, 299, 0
 3189, nshore_tunec, nshoretun, 1, 299, 0
+3277, cedargaragedoor, colmansion, 1, 200, 0
 end
 tobj
 end
