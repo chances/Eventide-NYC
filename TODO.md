@@ -8,6 +8,8 @@ Build a Work mechanic for King of the Frosties that advances time by 6 hours.
 
 Move anything unrelated to traffic outside of TrafficLaw.
 
+Confirm whether or not the speedometer is physically accurate.
+
 ## Police Scanner Implementation Plan
 
 ### Design Summary
