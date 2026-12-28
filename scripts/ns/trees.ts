@@ -4,6 +4,7 @@ import { closestOnPolyline2D, type DensePath } from "./geom.ts";
 export interface HillTreeInput {
   sampleTerrainZ: (x: number, y: number) => number;
   dirtRoadPolys: Vec3[][];
+  extraRoadPolys?: Vec3[][];
   roadPath: DensePath;
   westTunnelPath: DensePath;
   eastTunnelPath: DensePath;
@@ -51,6 +52,7 @@ export function generateShoresideHillTrees(input: HillTreeInput): string[] {
   const {
     sampleTerrainZ,
     dirtRoadPolys,
+    extraRoadPolys = [],
     roadPath,
     westTunnelPath,
     eastTunnelPath,
@@ -96,6 +98,9 @@ export function generateShoresideHillTrees(input: HillTreeInput): string[] {
       // Exclude Asylum plateau & parking lot (690..825 x 1110..1269 + 3.5m skirt)
       if (x >= 686.5 && x <= 828.5 && y >= 1106.5 && y <= 1272.5) continue;
 
+      // Exclude Observatory Mast (-540.061, 542.296) with a 30-unit radius
+      if (Math.hypot(x - -540.061, y - 542.296) < 30.0) continue;
+
       // Exclude west & east tunnel portal aprons + Cedar Grove tunnel approach
       if (x >= -835 && x <= -765 && y >= 530 && y <= 600) continue;
       if (x >= -310 && x <= -230 && y >= 340 && y <= 705) continue;
@@ -125,6 +130,14 @@ export function generateShoresideHillTrees(input: HillTreeInput): string[] {
       ) {
         continue;
       }
+      let nearExtraRoad = false;
+      for (const poly of extraRoadPolys) {
+        if (closestOnPolyline2D(x, y, poly).dist < 18.0) {
+          nearExtraRoad = true;
+          break;
+        }
+      }
+      if (nearExtraRoad) continue;
 
       // Exclude power pylons
       let nearPylon = false;
