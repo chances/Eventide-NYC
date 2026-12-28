@@ -30,6 +30,7 @@ import { buildReinhardtSkin } from "./build-reinhardt-skin.ts";
 import { buildMarieSkin } from "./build-marie-skin.ts";
 import { buildPreacherSkins } from "./build-preacher-skins.ts";
 import { buildSpeedSigns } from "./build-speed-signs.ts";
+import { buildSpeedometerTxd } from "./build-speedometer-txd.ts";
 import { buildCharredChinatown } from "./build-charred-chinatown.ts";
 import { buildIndustColFixes } from "./build-indust-col-fixes.ts";
 import { buildCliffAccess } from "./build-cliff-access.ts";
@@ -2688,7 +2689,14 @@ if (shouldRun(21, "trafficlaw")) {
   const asiInput = join(cwd, "plugins", "TrafficLaw", "TrafficLaw.cpp");
   const asiOutput = join(cwd, "plugins", "TrafficLaw", "TrafficLaw.asi");
   const iniInput = join(cwd, "plugins", "TrafficLaw", "TrafficLaw.ini");
-  await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
+  const speedoApiHeader = join(cwd, "plugins", "common", "SpeedLimitApi.h");
+  await compileAsiIfChanged(
+    asiInput,
+    asiOutput,
+    join(stagingDir, "obj"),
+    ["user32.lib"],
+    [speedoApiHeader],
+  );
 
   await Deno.copyFile(asiOutput, join(modStagingDir, basename(asiOutput)));
   await Deno.copyFile(iniInput, join(modStagingDir, basename(iniInput)));
@@ -2922,6 +2930,45 @@ if (shouldRun(31, "pistoldriveby")) {
 
   await Deno.copyFile(asiOutput, join(modStagingDir, basename(asiOutput)));
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
+}
+
+// Step 33: Speedometer ASI Plugin & eventide_speedo.txd
+if (shouldRun(33, "speedometer")) {
+  say.heading("Step 33 (speedometer): Compiling Speedometer.asi & eventide_speedo.txd...");
+  const asiInput = join(cwd, "plugins", "Speedometer", "Speedometer.cpp");
+  const asiOutput = join(cwd, "plugins", "Speedometer", "Speedometer.asi");
+  const speedoMathHeader = join(cwd, "plugins", "Speedometer", "SpeedometerMath.hpp");
+  const speedoApiHeader = join(cwd, "plugins", "common", "SpeedLimitApi.h");
+  const txdGenScript = join(cwd, "scripts", "build-speedometer-txd.ts");
+  const signGenScript = join(cwd, "scripts", "build-speed-signs.ts");
+  const txdOutput = join(cwd, "plugins", "Speedometer", "eventide_speedo.txd");
+  const txdHash = await sha256(
+    `${await Deno.readTextFile(txdGenScript)}\n${await Deno.readTextFile(signGenScript)}`,
+  );
+  if (
+    forceArg ||
+    !(await allExist([txdOutput])) ||
+    hashCache[txdOutput] !== txdHash
+  ) {
+    await buildSpeedometerTxd(txdOutput);
+    await saveHash(txdOutput, txdHash);
+    say.pass("Generated eventide_speedo.txd");
+  } else {
+    say.skip("  Up to date: eventide_speedo.txd");
+  }
+
+  await compileAsiIfChanged(
+    asiInput,
+    asiOutput,
+    join(stagingDir, "obj"),
+    ["user32.lib"],
+    [speedoMathHeader, speedoApiHeader],
+  );
+
+  await Deno.copyFile(asiOutput, join(modStagingDir, basename(asiOutput)));
+  await Deno.copyFile(txdOutput, join(modStagingDir, basename(txdOutput)));
+  say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
+  say.done(`  Packaged modloader/${modName}/${basename(txdOutput)}`);
 }
 
 // Step 32: Optional In-Game TestHarness ASI Plugin (--test-harness only)

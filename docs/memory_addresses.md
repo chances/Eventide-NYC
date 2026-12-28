@@ -104,7 +104,7 @@ Confirmed GTA III 1.0 addresses/globals/offset anchors used by this project's pl
 | `ADDR_GET_ANIM_ASSOC` | `0x4055C0` | WeaponSprint.cpp |
 | `ADDR_GET_DIST_COM_TO_BASE` | `0x4755C0` | BusTransit.cpp |
 | `ADDR_HOOK_COORD_SPRITE_JMP` | `0x4A4614` | ShortRangeBlips.cpp |
-| `ADDR_HUD_DRAW` | `0x5052A0` | BusTransit.cpp, TrafficLaw.cpp |
+| `ADDR_HUD_DRAW` | `0x5052A0` | BusTransit.cpp, Speedometer.cpp, TrafficLaw.cpp (entry prologue `53 56 57 55 81 EC 78 04 00 00`, verified in `gta3 v1.0.exe`; Speedometer copies these 10 bytes) |
 | `ADDR_IS_MP3_AVAILABLE_AUDIO` | `0x57C9F0` | MenuLogo.cpp |
 | `ADDR_AUDIO_MANAGER` | `0x95CDBE` | MenuLogo.cpp |
 | `ADDR_HUD_HELP_COLOR_1` | `0x509427` | CyrillicText.cpp |
@@ -128,7 +128,7 @@ Confirmed GTA III 1.0 addresses/globals/offset anchors used by this project's pl
 | `ADDR_MUSIC_GET_CAR_TUNING` | `0x57E530` | Radio.cpp |
 | `ADDR_MUSIC_GET_NEXT_CAR_TUNING` | `0x57E5A0` | Radio.cpp |
 | `ADDR_MUSIC_HSTREAM` | `0x709C50` | PauseRadio.cpp |
-| `ADDR_MUSIC_INITIALISE` | `0x57CF70` | BusTransit.cpp, FleeOnShot.cpp, FlyableHeli.cpp, ParamedicCash.cpp, Radio.cpp, TrafficLaw.cpp |
+| `ADDR_MUSIC_INITIALISE` | `0x57CF70` | BusTransit.cpp, FleeOnShot.cpp, FlyableHeli.cpp, ParamedicCash.cpp, Radio.cpp, Speedometer.cpp, TrafficLaw.cpp (entry prologue `53 56 89 CE 57 55`, verified in `gta3 v1.0.exe`) |
 | `ADDR_MUSIC_MANAGER` | `0x8F3964` | Radio.cpp |
 | `ADDR_MUSIC_PLAY_FRONTEND_TRACK` | `0x57E2E0` | Radio.cpp |
 | `ADDR_MUSIC_PLAYER_IN_CAR` | `0x57E4B0` | Radio.cpp |
@@ -146,6 +146,8 @@ Confirmed GTA III 1.0 addresses/globals/offset anchors used by this project's pl
 | `ADDR_NUM_RETUNE_PRESSES` | `0x650B80` | Radio.cpp |
 | `ADDR_OBJECT_POOL_LIMIT_IMM` | `0x4A182A` | TrafficLaw.cpp |
 | `ADDR_OBJECT_POOL_PTR` | `0x880E28` | TrafficLaw.cpp |
+| `ADDR_ONSCREEN_COUNTER_PROCESSED` | `0x8622AB` | Speedometer.cpp (`uint8_t`; `CHud::Draw` draws the on-screen counter only when `1`. Plugin writes `0` for the `VEHHEAL` counter. Static `.data` bytes in `gta3 v1.0.exe` are not a flag; confirmed from CHud::Draw reads in gta3 v1.0.exe) |
+| `ADDR_ONSCREEN_COUNTER_TEXT` | `0x86224A` | Speedometer.cpp (`char[10]` GXT key of the on-screen counter, set at runtime by `Hud.DisplayCounterWithString`. Static bytes are not ASCII; confirmed from CHud::Draw reads in gta3 v1.0.exe) |
 | `ADDR_PAD_CHANGE_STATION` | `0x493870` | Radio.cpp |
 | `ADDR_PAD_GET_PAD` | `0x492F60` | Radio.cpp |
 | `ADDR_PARTICLE_ADD` | `0x50D140` | SeasonalWeather.cpp |
@@ -190,6 +192,7 @@ Confirmed GTA III 1.0 addresses/globals/offset anchors used by this project's pl
 | `ADDR_SHOULD_CAR_STOP_FOR_LIGHT` | `0x456460` | TrafficLaw.cpp |
 | `ADDR_SPRITE_DELETE` | `0x51EA00` | CyrillicText.cpp, MenuLogo.cpp |
 | `ADDR_SPRITE_DRAW` | `0x51ED50` | MenuLogo.cpp, ShortRangeBlips.cpp |
+| `ADDR_SPRITE_DRAW_QUAD` | `0x51EE40` | Speedometer.cpp (`CSprite2d` 4-point draw: `__thiscall(self, x1,y1, x2,y2, x3,y3, x4,y4, const CRGBA*)`, `ret 24h` at `0x51EE8C`. 1=bottom-left, 2=bottom-right, 3=top-left, 4=top-right) |
 | `ADDR_SPRITE_DRAW_UV` | `0x51ED90` | CyrillicText.cpp |
 | `ADDR_SPRITE_SET_ADDRESSING` | `0x51EAA0` | CyrillicText.cpp, MenuLogo.cpp, ShortRangeBlips.cpp |
 | `ADDR_SPRITE_SET_TEXTURE` | `0x51EA40` | CyrillicText.cpp, MenuLogo.cpp, SeasonalWeather.cpp, ShortRangeBlips.cpp |

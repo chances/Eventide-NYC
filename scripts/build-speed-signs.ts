@@ -259,7 +259,7 @@ function drawBitmapDigits(
   }
 }
 
-function generateSpeedLimitSignRgba(digits: "35" | "55"): Uint8Array {
+export function generateSpeedLimitSignRgba(digits: string): Uint8Array {
   const W = 128;
   const H = 128;
   const rgba = new Uint8Array(W * H * 4);

@@ -11,6 +11,7 @@
 #include <vector>
 #include <windows.h>
 #include "../common/DebugWatchpoint.h"
+#include "../common/SpeedLimitApi.h"
 
 namespace {
 
@@ -435,15 +436,9 @@ bool g_debug = false;
 uint32_t g_lastAiDebugLogMs = 0;
 uint32_t g_lastCrashDebugLogMs = 0;
 bool g_userToggleEnabled = true;
-uint32_t g_limitBannerMs = 3000;
 int g_toggleKey = DEFAULT_TOGGLE_KEY;
 bool g_wasToggleDown = false;
 uint32_t g_toggleNoticeUntilMs = 0;
-
-bool g_hasLastZoneLimit = false;
-int32_t g_lastZoneLimitMph = 40;
-uint32_t g_limitBannerUntilMs = 0;
-int32_t g_limitBannerMph = 40;
 
 bool g_roadCacheBuilt = false;
 int32_t g_cachedNumCarNodes = 0;
@@ -543,10 +538,6 @@ void LoadConfig() {
                               g_iniPath.c_str()) != 0;
     g_debug =
         GetPrivateProfileIntA("General", "Debug", 0, g_iniPath.c_str()) != 0;
-    const int bannerMs = static_cast<int>(GetPrivateProfileIntA(
-        "General", "LimitBannerMs", 3000, g_iniPath.c_str()));
-    g_limitBannerMs =
-        static_cast<uint32_t>(std::max(0, std::min(bannerMs, 15000)));
 
     char keyBuf[32] = {};
     GetPrivateProfileStringA("Controls", "ToggleKey", "", keyBuf,
@@ -562,9 +553,9 @@ void LoadConfig() {
 
   char msg[192] = {};
   std::snprintf(msg, sizeof(msg),
-                "Config: Enabled=%d Bypass=%d Debug=%d LimitBannerMs=%u ToggleKey=0x%02X",
+                "Config: Enabled=%d Bypass=%d Debug=%d ToggleKey=0x%02X",
                 g_enabled ? 1 : 0, g_bypassStoryGate ? 1 : 0, g_debug ? 1 : 0,
-                g_limitBannerMs, g_toggleKey);
+                g_toggleKey);
   WriteLog(msg);
 }
 
@@ -2330,7 +2321,10 @@ inline void ResolveSpeedLimit(const Vec3 &pos, const RoadQuery &rq,
   }
 }
 
-void DrawSpeedometer() {
+// Draws only the F9 "TRAFFIC LAW: ON/OFF" notice. The cluster, the engine lamp
+// and the speed-limit sign are drawn by Speedometer.asi. While driving, the
+// notice sits above the cluster.
+void DrawToggleNotice() {
   if (*reinterpret_cast<const uint8_t *>(ADDR_REPLAY_MODE) ==
           REPLAY_MODE_PLAYBACK ||
       *reinterpret_cast<const uint8_t *>(ADDR_PREFS_SHOW_HUD) == 0 ||
@@ -2338,6 +2332,14 @@ void DrawSpeedometer() {
       *reinterpret_cast<const uint8_t *>(ADDR_CODE_PAUSE) != 0 ||
       *reinterpret_cast<const uint8_t *>(ADDR_THE_CAMERA +
                                          OFF_CAM_WIDESCREEN) != 0) {
+    return;
+  }
+
+  const uint32_t nowMs = TimeMs();
+  const bool showToggleNotice =
+      g_toggleNoticeUntilMs != 0 &&
+      static_cast<int32_t>(g_toggleNoticeUntilMs - nowMs) > 0;
+  if (!showToggleNotice) {
     return;
   }
 
@@ -2350,15 +2352,6 @@ void DrawSpeedometer() {
       playerPed != nullptr && playerVeh != nullptr &&
       FieldAt<void *>(playerVeh, OFF_VEH_DRIVER) == playerPed;
 
-  const uint32_t nowMs = TimeMs();
-  const bool showToggleNotice =
-      g_toggleNoticeUntilMs != 0 &&
-      static_cast<int32_t>(g_toggleNoticeUntilMs - nowMs) > 0;
-
-  if (!isDriving && !showToggleNotice) {
-    return;
-  }
-
   const int32_t screenW = *reinterpret_cast<const int32_t *>(ADDR_RS_MAX_WIDTH);
   const int32_t screenH =
       *reinterpret_cast<const int32_t *>(ADDR_RS_MAX_HEIGHT);
@@ -2370,6 +2363,9 @@ void DrawSpeedometer() {
   const float scaleY = static_cast<float>(screenH) / 448.0f;
   const float posX = static_cast<float>(screenW) - 24.0f * scaleX;
   const float posY = static_cast<float>(screenH) - 64.0f * scaleY;
+  const float noticeY = isDriving
+                            ? (static_cast<float>(screenH) - 176.0f * scaleY)
+                            : posY;
 
   auto setJustifyOff = reinterpret_cast<FontVoidFn>(ADDR_FONT_SET_JUSTIFY_OFF);
   auto setCentreOff = reinterpret_cast<FontVoidFn>(ADDR_FONT_SET_CENTRE_OFF);
@@ -2400,78 +2396,15 @@ void DrawSpeedometer() {
   setDropShadow(0);
 
   const CRGBA shadow{0, 0, 0, 255};
-  bool trafficLawForVeh = false;
-
-  if (isDriving) {
-    const float *vel = &FieldAt<float>(playerVeh, OFF_PHYSICAL_MOVE_SPEED);
-    const float speed2D = std::sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
-    const float mph = speed2D * SPEED_TO_MPH;
-    const int32_t mphRounded = static_cast<int32_t>(mph + 0.5f);
-
-    wchar_t label[32] = {};
-    std::swprintf(label, sizeof(label) / sizeof(label[0]), L"%d MPH",
-                  mphRounded);
-
-    trafficLawForVeh =
-        IsPostStoryTrafficLawActive() &&
-        FieldAt<uint32_t>(playerVeh, OFF_VEH_CLASS) == VEHICLE_AUTOMOBILE &&
-        FieldAt<uint8_t>(playerVeh, OFF_VEH_SIREN_OR_ALARM) == 0;
-
-    CRGBA fg{147, 196, 211, 255};
-    if (trafficLawForVeh) {
-      const Vec3 vehPos = GetEntityPos(playerVeh);
-      const RoadQuery rq = QueryRoadAt(vehPos);
-      if (rq.onRoad) {
-        float limitMph = SPEED_LIMIT_STREET_MPH;
-        ResolveSpeedLimit(vehPos, rq, &limitMph, nullptr);
-        if (mph > limitMph) {
-          fg = CRGBA{228, 74, 74, 255};
-        } else if (mph >= limitMph - 5.0f) {
-          fg = CRGBA{235, 198, 72, 255};
-        }
-      }
-    }
-
-    setScale(0.72f * scaleX, 1.25f * scaleY);
-    setColor(&shadow);
-    printString(posX + 2.0f, posY + 2.0f, label);
-
-    setColor(&fg);
-    printString(posX, posY, label);
-
-    if (trafficLawForVeh && g_limitBannerUntilMs != 0 &&
-        static_cast<int32_t>(g_limitBannerUntilMs - nowMs) > 0) {
-      wchar_t limitLabel[32] = {};
-      std::swprintf(limitLabel, sizeof(limitLabel) / sizeof(limitLabel[0]),
-                    L"LIMIT %d", g_limitBannerMph);
-      const CRGBA limitFg = (g_limitBannerMph >= 65)
-                              ? CRGBA{195, 232, 244, 255}
-                              : ((g_limitBannerMph >= 50)
-                                     ? CRGBA{160, 224, 185, 255}
-                                     : ((g_limitBannerMph >= 40)
-                                            ? CRGBA{235, 198, 72, 255}
-                                            : CRGBA{240, 155, 72, 255}));
-      const float limitY = posY - 19.0f * scaleY;
-      setScale(0.48f * scaleX, 0.85f * scaleY);
-      setColor(&shadow);
-      printString(posX + 2.0f, limitY + 2.0f, limitLabel);
-      setColor(&limitFg);
-      printString(posX, limitY, limitLabel);
-    }
-  }
-
-  if (showToggleNotice) {
-    const wchar_t *noticeText =
-        g_userToggleEnabled ? L"TRAFFIC LAW: ON" : L"TRAFFIC LAW: OFF";
-    const CRGBA noticeFg = g_userToggleEnabled ? CRGBA{120, 224, 142, 255}
-                                               : CRGBA{228, 74, 74, 255};
-    const float noticeY = isDriving ? (posY - 38.0f * scaleY) : posY;
-    setScale(0.45f * scaleX, 0.80f * scaleY);
-    setColor(&shadow);
-    printString(posX + 2.0f, noticeY + 2.0f, noticeText);
-    setColor(&noticeFg);
-    printString(posX, noticeY, noticeText);
-  }
+  const wchar_t *noticeText =
+      g_userToggleEnabled ? L"TRAFFIC LAW: ON" : L"TRAFFIC LAW: OFF";
+  const CRGBA noticeFg = g_userToggleEnabled ? CRGBA{120, 224, 142, 255}
+                                             : CRGBA{228, 74, 74, 255};
+  setScale(0.45f * scaleX, 0.80f * scaleY);
+  setColor(&shadow);
+  printString(posX + 2.0f, noticeY + 2.0f, noticeText);
+  setColor(&noticeFg);
+  printString(posX, noticeY, noticeText);
 
   setRightOff();
   drawFonts();
@@ -2479,7 +2412,7 @@ void DrawSpeedometer() {
 
 void __cdecl Hook_HudDraw() {
   g_origHudDraw();
-  DrawSpeedometer();
+  DrawToggleNotice();
 }
 
 void ResetContinuousTrafficState() {
@@ -2517,10 +2450,6 @@ void UpdateToggleHotkey(uint32_t nowMs) {
     if (!g_userToggleEnabled) {
       ResetContinuousTrafficState();
       g_cameraStrikeTimes.clear();
-      g_hasLastZoneLimit = false;
-      g_limitBannerUntilMs = 0;
-    } else {
-      g_hasLastZoneLimit = false;
     }
     g_toggleNoticeUntilMs = nowMs + 2200;
     WriteLog(g_userToggleEnabled ? "TrafficLaw enforcement toggled ON"
@@ -2529,25 +2458,10 @@ void UpdateToggleHotkey(uint32_t nowMs) {
   g_wasToggleDown = down;
 }
 
-void UpdateZoneLimitTracking(int32_t postedMph, uint32_t nowMs) {
-  if (!g_hasLastZoneLimit) {
-    g_hasLastZoneLimit = true;
-    g_lastZoneLimitMph = postedMph;
-  } else if (postedMph != g_lastZoneLimitMph) {
-    g_lastZoneLimitMph = postedMph;
-    if (g_limitBannerMs > 0) {
-      g_limitBannerMph = postedMph;
-      g_limitBannerUntilMs = nowMs + g_limitBannerMs;
-    }
-  }
-}
-
 void UpdateTrafficLaw(uint32_t nowMs) {
   if (!IsPostStoryTrafficLawActive()) {
     ResetContinuousTrafficState();
     g_cameraStrikeTimes.clear();
-    g_hasLastZoneLimit = false;
-    g_limitBannerUntilMs = 0;
     return;
   }
 
@@ -2562,7 +2476,6 @@ void UpdateTrafficLaw(uint32_t nowMs) {
       FieldAt<uint32_t>(playerVeh, OFF_VEH_CLASS) != VEHICLE_AUTOMOBILE ||
       FieldAt<uint8_t>(playerVeh, OFF_VEH_SIREN_OR_ALARM) != 0) {
     ResetContinuousTrafficState();
-    g_hasLastZoneLimit = false;
     return;
   }
 
@@ -2576,9 +2489,7 @@ void UpdateTrafficLaw(uint32_t nowMs) {
   }
 
   float limitMph = SPEED_LIMIT_STREET_MPH;
-  int32_t postedMph = 40;
-  ResolveSpeedLimit(vehPos, rq, &limitMph, &postedMph);
-  UpdateZoneLimitTracking(postedMph, nowMs);
+  ResolveSpeedLimit(vehPos, rq, &limitMph, nullptr);
 
   // Don't stack speeding/red-light tickets mid-police-chase
   if (GetPlayerWantedLevel(playerPed) > 0) {
@@ -3338,6 +3249,48 @@ bool InstallBootHook() {
 }
 
 } // namespace
+
+// Speed-limit export read by Speedometer.asi via GetProcAddress. Contract:
+// plugins/common/SpeedLimitApi.h. Returns 0 (and leaves *out untouched) when
+// the player is not driving or is off-road.
+extern "C" __declspec(dllexport) int32_t __cdecl
+EventideGetSpeedLimit(EventideSpeedLimit *out) {
+  if (!out) {
+    return 0;
+  }
+
+  auto findPlayerPed = reinterpret_cast<FindPlayerPedFn>(ADDR_FIND_PLAYER_PED);
+  auto findPlayerVeh =
+      reinterpret_cast<FindPlayerVehicleFn>(ADDR_FIND_PLAYER_VEHICLE);
+  void *playerPed = findPlayerPed();
+  void *playerVeh = findPlayerVeh();
+  if (!playerPed || !playerVeh ||
+      FieldAt<void *>(playerVeh, OFF_VEH_DRIVER) != playerPed) {
+    return 0;
+  }
+
+  const Vec3 vehPos = GetEntityPos(playerVeh);
+  const RoadQuery rq = QueryRoadAt(vehPos);
+  if (!rq.onRoad) {
+    return 0;
+  }
+
+  // Same tickets gate as UpdateTrafficLaw: it only ticketed when these hold.
+  const bool ticketsActive =
+      IsPostStoryTrafficLawActive() &&
+      FieldAt<uint32_t>(playerVeh, OFF_VEH_CLASS) == VEHICLE_AUTOMOBILE &&
+      FieldAt<uint8_t>(playerVeh, OFF_VEH_SIREN_OR_ALARM) == 0 &&
+      GetPlayerWantedLevel(playerPed) == 0;
+
+  float ticketMph = SPEED_LIMIT_STREET_MPH;
+  int32_t postedMph = 40;
+  ResolveSpeedLimit(vehPos, rq, &ticketMph, &postedMph);
+
+  out->postedMph = postedMph;
+  out->ticketMph = ticketMph;
+  out->ticketsActive = ticketsActive ? 1 : 0;
+  return 1;
+}
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
   if (reason == DLL_PROCESS_ATTACH) {

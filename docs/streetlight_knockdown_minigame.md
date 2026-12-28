@@ -12,7 +12,7 @@ Design note and implementation reference for the ambient streetlight/traffic-sig
 
 1. **Ambient Streetlight & Fire Hydrant Knockdown Minigame:** Reward the player with cash in free roam for knocking down **streetlights**, **park lights**, **traffic signals**, and **fire hydrants** around Liberty City, with a streak/combo multiplier for consecutive hits.
 2. **Always-On AI Driver Taming:** Constantly calms civilian AI drivers regardless of story completion so traffic behaves cleanly.
-3. **Post-Endgame \"Be Good\" Traffic Law Enforcement:** Once the endgame state is reached (`$ENDGAME == 1`, `$Intro_Passed == 1`, `$onmission == 0`) and enabled in `TrafficLaw.ini` / toggle hotkey (`F9`), knocking down poles or damaging city property near cops suppresses the minigame payout and issues fines/wanted stars, alongside speeding, red-light, and reckless hit-and-run enforcement.
+3. **Post-Endgame \"Be Good\" Traffic Law Enforcement:** Once the endgame state is reached (`$ENDGAME == 1`, `$Intro_Passed == 1`, `$onmission == 0`) and enabled in `TrafficLaw.ini` / toggle hotkey (`T`), knocking down poles or damaging city property near cops suppresses the minigame payout and issues fines/wanted stars, alongside speeding, red-light, and reckless hit-and-run enforcement.
 
 ### Implemented Behavior
 
@@ -26,10 +26,10 @@ Design note and implementation reference for the ambient streetlight/traffic-sig
   - Roadway rules are evaluated via GTA III's runtime `ThePaths` (`0x8F6754`) road graph:
     - **Multi-lane arterials (with collinear degree-2 ramp/slope bridging) and bridges/tunnels:** **`55` mph** limit (`SPEED_LIMIT_HIGHWAY_MPH`).
     - **Single-lane streets & Wichita Gardens surface roads (explicitly isolated from `tunl_4_Cus1`):** **`35` mph** limit (`SPEED_LIMIT_STREET_MPH`).
-    - **Off-road surfaces (`!onRoad` — grass, trails, hills, alleys, Airport tarmac/runways):** Speeding citations, red-light citations, at-fault crash citations, `"LIMIT"` banners, and speedometer red warning coloring are suppressed off-road.
+    - **Off-road surfaces (`!onRoad` — grass, trails, hills, alleys, Airport tarmac/runways):** Speeding citations, red-light citations, and at-fault crash citations are suppressed off-road. The speed-limit sign is hidden off-road too.
   - Speeding (`35` / `55` mph with grace buffers), running red lights, and high-speed forward crashes on-road issue cop-witnessed (`1★` + fine) or traffic-camera citations (3 strikes in 90s escalate to `1★`). Speed cameras require an intact `trafficlight1` within `50m`.
-  - Transitioning between `35` mph surface streets and `55` mph multi-lane arterials/bridges/tunnels displays a transient `"LIMIT 35"` / `"LIMIT 55"` HUD indicator above the speedometer (`LimitBannerMs=3000` in `TrafficLaw.ini`), paired with physical `speedsign35` (`1271`) and `speedsign55` (`1272`) road signs (`scripts/build-speed-signs.ts`) placed at genuine `35 <-> 55` transitions and `55` bridge/tunnel entries.
-  - Pressing `F9` (`ToggleKey=0x78` in `TrafficLaw.ini`) toggles traffic-law enforcement cleanly without disabling pool limits, cullzone remapping, AI taming, pole knockdowns, or the speedometer.
+  - The posted limit is shown on the bottom-right cluster's speed-limit sign. `TrafficLaw.asi` exports it as `EventideGetSpeedLimit` (contract in [`plugins/common/SpeedLimitApi.h`](../plugins/common/SpeedLimitApi.h)) and `Speedometer.asi` reads it. The sign flashes once the player is over the limit (slow flash) and again past the ticket speed of posted + 8 mph (fast flash), while tickets can be issued. TrafficLaw no longer draws its own speed text or `LIMIT` banner. Physical `speedsign35` (`1271`) and `speedsign55` (`1272`) road signs (`scripts/build-speed-signs.ts`) are placed at genuine `35 <-> 55` transitions and `55` bridge/tunnel entries.
+  - Pressing `T` (`ToggleKey=0x54` in `TrafficLaw.ini`) toggles traffic-law enforcement cleanly without disabling pool limits, cullzone remapping, AI taming, pole knockdowns, or the speedometer.
 
 ---
 
@@ -72,11 +72,11 @@ Follows the project's established pattern (`plugins/*.cpp` compiled via [`script
 2. **Always-On AI Driver Taming (`CAutomobile::ProcessControl` @ `0x531470`):**
    - Runs regardless of story progress for ambient civilian traffic (`STATUS_SIMPLE`/`STATUS_PHYSICS`, `CAR_MISSION_CRUISE`, non-mission, non-siren): prevents road-rage `AVOID_CARS`/`PLOUGH_THROUGH` flips, caps cruise/traffic speed, and suppresses reversing at red traffic lights.
 3. **Frame Tick (`CTheScripts::Process` @ `0x439040`):**
-   - Polls foreground `ToggleKey` (`F9`) to toggle post-endgame enforcement cleanly.
+   - Polls foreground `ToggleKey` (`T`) to toggle post-endgame enforcement cleanly.
    - Prunes counted `CObject*` pointers (`CPools::ms_pObjectPool` @ `0x880E28`, stride `0x19C`) so fallen props never double-count while allowing re-streamed props to reset.
    - Lazily builds an undirected cached car-segment graph from `ThePaths` (`CPathFind` @ `0x8F6754`), propagating `multiLane` across degree-2 through-chains bordered collinearly (`dot < -0.70f`) on both ends by multi-lane segments, combines it with `IsHighwayOrTunnel` (Callahan Bridge, Shoreside Lift Bridge, Porter Tunnel + `tunl_4_Cus1`) and `IsWichitaGardensSurface`, suppresses off-road enforcement (`!onRoad`), and evaluates speeding and `CTrafficLights` red-light violations when `IsPostStoryTrafficLawActive()`.
 4. **HUD (`CHud::Draw` @ `0x5052A0`) & Bridge to CLEO:**
-   - Draws the bottom-right `XX MPH` speedometer, transient `LIMIT 35` / `LIMIT 55` road-limit transition indicator, and brief `TRAFFIC LAW: ON/OFF` toggle notice.
+   - Draws only the brief `TRAFFIC LAW: ON/OFF` toggle notice, above the bottom-right cluster while driving. The dial, engine lamp and speed-limit sign are drawn by `Speedometer.asi` (`plugins/Speedometer/`), which also hides the "Vehicle Health" counter.
    - Updates `$PoleKnockTotal` (`5146`) / `$PoleKnockLastModel` (`5147`) and queues `$TrafficLawEvent` (`5154`), `$TrafficLawFine` (`5155`), and `$TrafficLawValue` (`5156`) in `CTheScripts::ScriptSpace` (`0x74B248`).
 
 ### B. CLEO Script (`threads/poles.txt`)
