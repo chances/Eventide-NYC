@@ -104,7 +104,7 @@ function buildRwTextureNativeVer(
   const sdv = new DataView(structPayload.buffer);
 
   sdv.setUint32(0, 8, true); // platformId = D3D8
-  sdv.setUint32(4, 0x2202, true); // filter = LINEAR, u = CLAMP, v = CLAMP (no seam bleed)
+  sdv.setUint32(4, 0x1102, true); // filter = LINEAR, u = WRAP, v = WRAP (matches vanilla 0x1106 without mipmaps)
   writeFixedCString(structPayload, 8, tex.name);
   writeFixedCString(structPayload, 40, maskName);
   sdv.setUint32(72, 0x0500, true); // RASTER_8888

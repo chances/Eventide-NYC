@@ -1967,7 +1967,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     hashCache[northShoresideScript] !== northShoresideHash
   ) {
     say.heading(
-      "Generating northern Shoreside Vale terrain & ridge collision fix (Option A)...",
+      "Generating northern Shoreside Vale terrain & ridge collision fix...",
     );
     const res = await buildNorthShoreside(cwd);
     await saveHash(northShoresideScript, northShoresideHash);
@@ -2006,10 +2006,26 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     join(cwd, "data", "object.dat"),
   ];
   const cedarDoorHash = await sha256(await Deno.readFile(cedarDoorScript));
+  let cedarDoorMissingInMaps = false;
+  try {
+    const ideTxt = await Deno.readTextFile(join(cwd, "data", "maps", "generic.IDE"));
+    const landneTxt = await Deno.readTextFile(join(cwd, "data", "maps", "landne", "landne.ipl"));
+    const objDatTxt = await Deno.readTextFile(join(cwd, "data", "object.dat"));
+    if (
+      !ideTxt.includes("cedargaragedoor") ||
+      !landneTxt.includes("cedargaragedoor") ||
+      !objDatTxt.includes("cedargaragedoor")
+    ) {
+      cedarDoorMissingInMaps = true;
+    }
+  } catch {
+    cedarDoorMissingInMaps = true;
+  }
   if (
     forceArg ||
     rebuiltSpeedSigns ||
     rebuiltNorthShoreside ||
+    cedarDoorMissingInMaps ||
     !(await allExist(cedarDoorOutputs)) ||
     hashCache[cedarDoorScript] !== cedarDoorHash
   ) {
