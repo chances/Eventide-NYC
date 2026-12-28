@@ -13,7 +13,7 @@ Build a Work mechanic for King of the Frosties that advances time by 6 hours.
 - **Radio Integration (`Radio.asi`):** Selectable station in the car radio cycle when owned; **hidden** from the cycle when unowned or confiscated. Obeys `Radio.asi` terrain/tunnel signal static.
 - **Audio & Intel:** Hybrid audio (vanilla GTA III police dispatch clips for routine/wanted chatter + custom Eventide III clips for story, tactical, and jamming cues). Provides audio callouts (district, roadblocks, incoming patrols, nearby crimes/gang fights) plus a brief temporary radar blip/flash while tuned in.
 - **Lockouts & Recovery:**
-  - **Busted:** Confiscated on any Busted (first bust triggers a Help Message explaining confiscation and rebuy). Rebuy at the Portland Pawn Shop for a modest cash fee.
+  - **Busted:** Confiscated on any Busted (first bust triggers a Help Message explaining confiscation and repurchase). Repurchase at the Portland Pawn Shop for a modest cash fee.
   - **Tactical/Story:** At **5–6 stars** or during story crackdowns, plays a brief *"switching to encrypted/tactical channel"* cue followed by garbled/static interference until heat drops or the crackdown ends.
 - **Bad Faith Actors Jamming:** Localized jamming zones around their turf, convoys, or missions. Jams the Police Scanner (and weak FM) with heavy static and delays/blocks LCPD dispatch inside the jam radius. Jammers are physical objects/vans that can be destroyed or disabled to clear the interference and restore LCPD dispatch.
 
@@ -22,7 +22,7 @@ Build a Work mechanic for King of the Frosties that advances time by 6 hours.
 1. **State, Acquisition & Busted Confiscation (CLEO + `data/CLEO/strings.fxt`)**
    - Add CLEO-managed state (scanner owned, first-bust help shown, story tactical-lockout active) in `threads/` without modifying `main.scm` (preserving savegame compatibility).
    - Add Pentor story hook directing the player to the Portland Pawn Shop near Ammu-Nation.
-   - Add Pawn Shop purchase/rebuy trigger using a persistent sphere (`Sphere.Create` / `Sphere.Remove`, coords/ground `Z` verified against IDE/IPL/COL) for initial pickup and post-Busted rebuy.
+   - Add Pawn Shop purchase/repurchase trigger using a persistent sphere (`Sphere.Create` / `Sphere.Remove`, coords/ground `Z` verified against IDE/IPL/COL) for initial pickup and post-Busted repurchase.
    - Monitor Busted state (`OFF_PLAYERINFO_WB_STATE == 2` / CLEO busted check) to confiscate the scanner and display a one-time `strings.fxt` Help Message (using `~w~` color resets).
 
 2. **`Radio.asi` Station Cycle & Tactical Lockout (`plugins/Radio/`)**
@@ -41,4 +41,4 @@ Build a Work mechanic for King of the Frosties that advances time by 6 hours.
 
 ### Verification
 - Compile CLEO scripts and `Radio.asi`, run `deno task build`, verify `gta3.exe` is not running, then run `deno task install`.
-- Verify in-game: hidden before Pawn Shop pickup, tunable in any car once owned, tunnel/terrain static works, 5-star tactical lockout plays cue + garbled static, Busted confiscates + shows Help Message + allows Pawn Shop rebuy, and destroying a Bad Faith Actors jammer clears interference and restores dispatch.
+- Verify in-game: hidden before Pawn Shop pickup, tunable in any car once owned, tunnel/terrain static works, 5-star tactical lockout plays cue + garbled static, Busted confiscates + shows Help Message + allows Pawn Shop repurchase, and destroying a Bad Faith Actors jammer clears interference and restores dispatch.
