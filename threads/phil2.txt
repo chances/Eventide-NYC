@@ -406,12 +406,12 @@ then
     end
 end
 // Close proximity detection (5 m) or clear LOS within 19 m inside yard
-if Char.LocateAnyMeansChar3D(CheckGuard, $player, 5.0, 5.0, 3.0, False)
+if Char.LocateAnyMeansChar3D(CheckGuard, $scplayer, 5.0, 5.0, 3.0, False)
 then
     $PhilAlerted = 1
     return
 end
-if Char.LocateAnyMeansChar3D(CheckGuard, $player, 19.0, 19.0, 4.0, False)
+if Char.LocateAnyMeansChar3D(CheckGuard, $scplayer, 19.0, 19.0, 4.0, False)
 then
     Char.GetCoordinates(CheckGuard, DX, DY, TmpA)
     // Cover occlusion check at midpoint between guard and player (warehouse1z4 / phil_crates / camo_sups)
