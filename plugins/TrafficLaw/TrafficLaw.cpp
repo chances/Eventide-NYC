@@ -3076,22 +3076,32 @@ bool ApplyChinatownArsonSwap(int32_t targetState, bool checkActiveObjects) {
         anySkipped = true;
         continue;
       }
+      void *const *modelInfoPtrs =
+          reinterpret_cast<void *const *>(ADDR_MODEL_INFO_PTRS);
+      int16_t nextMi = mi;
       if (targetState == 1) {
         if (isBuilding && mi == MI_CHINATOWN_AWNING_ORIG) {
-          mi = MI_CHINATOWN_AWNING_CHAR;
+          nextMi = MI_CHINATOWN_AWNING_CHAR;
         } else if (!isBuilding && mi == MI_CHINATOWN_STALL3_ORIG) {
-          mi = MI_CHINATOWN_STALL3_CHAR;
+          nextMi = MI_CHINATOWN_STALL3_CHAR;
         } else if (!isBuilding && mi == MI_CHINATOWN_STALL4_ORIG) {
-          mi = MI_CHINATOWN_STALL3_CHAR;
+          nextMi = MI_CHINATOWN_STALL3_CHAR;
         }
       } else {
         if (isBuilding && mi == MI_CHINATOWN_AWNING_CHAR) {
-          mi = MI_CHINATOWN_AWNING_ORIG;
+          nextMi = MI_CHINATOWN_AWNING_ORIG;
         } else if (!isBuilding && mi == MI_CHINATOWN_STALL3_CHAR) {
-          mi = MI_CHINATOWN_STALL3_ORIG;
+          nextMi = MI_CHINATOWN_STALL3_ORIG;
         } else if (!isBuilding && (mi == MI_CHINATOWN_STALL4_CHAR ||
                                    mi == MI_CHINATOWN_STALL4_DEST)) {
-          mi = MI_CHINATOWN_STALL4_ORIG;
+          nextMi = MI_CHINATOWN_STALL4_ORIG;
+        }
+      }
+      if (nextMi != mi) {
+        if (nextMi >= 0 && modelInfoPtrs[nextMi] != nullptr) {
+          mi = nextMi;
+        } else {
+          anySkipped = true;
         }
       }
     }
