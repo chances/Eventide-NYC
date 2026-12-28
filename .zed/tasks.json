@@ -5,4 +5,10 @@
     "args": ["task", "run"],
     "hide": "on_success"
   },
+  {
+    "label": "Mapper",
+    "command": "deno",
+    "args": ["task", "mapper"],
+    "hide": "on_success"
+  }
 ]

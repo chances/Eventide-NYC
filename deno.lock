@@ -8,6 +8,7 @@
     "jsr:@hono/valibot-validator@~0.6.1": "0.6.1",
     "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/csv@*": "1.0.6",
+    "jsr:@std/csv@1": "1.0.6",
     "jsr:@std/dotenv@*": "0.225.8",
     "jsr:@std/encoding@*": "1.0.11",
     "jsr:@std/fmt@^1.0.10": "1.0.10",

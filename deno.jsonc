@@ -7,6 +7,7 @@
     "radio": "deno run --env-file=.env --allow-env --allow-read --allow-write --allow-net --allow-run scripts/build-radio.ts",
     "test": "deno test --allow-read scripts/check-integrity_test.ts scripts/ns/geom_test.ts && deno run --allow-read scripts/check-integrity.ts && deno run --allow-env --allow-read --allow-write --allow-run scripts/run-cpp-tests.ts",
     "test:e2e": "deno run --env-file=.env --allow-env --allow-read --allow-write --allow-run scripts/test-e2e.ts",
+    "mapper": "deno task --cwd tools/mapper dev",
   },
   "imports": {
     "@cliffy/prompt": "jsr:@cliffy/prompt@^1.3.1",
