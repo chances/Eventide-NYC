@@ -1,10 +1,13 @@
 /**
  * north-tunnels.ts
  *
- * Cleans the vanilla hill_tunnel1 / hill_tunnel2 DFFs (removes the rubble
- * skirts, "road closed" signs and the rear cap that seals the far end), and
- * regenerates matching collision. Also reports the exact open-end frame so
- * the swept tube in north-routes.ts joins flush.
+ * Analyses the human-authored hill_tunnel1 / hill_tunnel2 DFFs in
+ * src/models/North Shoreside/ (the source of truth; hill_tunnel2 is exported
+ * from Eastern Tunnel.blend). Derives matching collision from their geometry
+ * and reports the exact open-end frame so the swept tube in north-routes.ts
+ * joins flush. Nothing is stripped: any rubble, sign, cap or floor flattening
+ * that the analysis would apply is reported in `counts` so the caller can
+ * refuse to build (the rendered DFF must match its collision).
  */
 export type Vec3 = [number, number, number];
 
@@ -59,6 +62,9 @@ export const TUNNEL_SPECS: TunnelSpec[] = [
   },
 ];
 
+/** Hill tunnel DFFs packaged from src/models/North Shoreside/. */
+export const HILL_TUNNEL_DFFS = TUNNEL_SPECS.map((s) => `${s.name}.dff`);
+
 const STRIP_MATS = new Set(["alumox64", "tunnel_128", "rubble128hv"]);
 
 export interface CleanTunnel {
@@ -70,6 +76,8 @@ export interface CleanTunnel {
   frame: { pos: Vec3; heading: [number, number] };
   colors: { road: number; wall: number };
   block2Chunk: Uint8Array;
+  /** Edits the analysis would apply; all zero when the source DFF is already clean. */
+  counts: { stripped: number; caps: number; flattened: number };
   stats: string;
 }
 
@@ -270,6 +278,7 @@ export function cleanTunnel(
     frame: { pos: [cx, cy, roadZ], heading: [hx, hy] },
     colors: { road: avgColor(roadCols), wall: avgColor(wallCols) },
     block2Chunk: dff.matChunks[b2],
+    counts: { stripped: signs, caps, flattened },
     stats: `${spec.name}: stripped ${signs} sign/rubble + ${caps} cap tris, flattened ${flattened} floor verts, ${kept.length} tris kept, end @ (${cx.toFixed(2)}, ${cy.toFixed(2)}, ${roadZ.toFixed(2)}) heading (${hx.toFixed(3)}, ${hy.toFixed(3)})`,
   };
 }

@@ -38,6 +38,7 @@ import {
   buildNorthShoreside,
   TUNNEL_DFFS,
 } from "./build-north-shoreside.ts";
+import { HILL_TUNNEL_DFFS } from "./north-tunnels.ts";
 import { buildHudTxd } from "./build-hud-txd.ts";
 import { buildAmmunationBarricades } from "./build-ammunation-barricades.ts";
 import { buildWkwsAssets, WKWS_BILLBOARD_TXDS } from "./build-wkws-assets.ts";
@@ -1835,6 +1836,9 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
   const easternBlend = join(northShoresideDir, "Eastern Tunnel.blend");
   const easternDff = join(northShoresideDir, "nshore_tune.dff");
   const easternCol = join(northShoresideDir, "nshore_tune.col");
+  // Collections in Eastern Tunnel.blend exported to src/models/North Shoreside/
+  const EASTERN_BLEND_COLLECTIONS = ["nshore_tune.dff", "hill_tunnel2.dff"];
+  const hillTunnel2Dff = join(northShoresideDir, "hill_tunnel2.dff");
   if (await allExist([blenderExporter, easternBlend])) {
     const blenderHash = await sha256(
       [
@@ -1844,7 +1848,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     );
     if (
       forceArg ||
-      !(await allExist([easternDff, easternCol])) ||
+      !(await allExist([easternDff, easternCol, hillTunnel2Dff])) ||
       hashCache[easternBlend] !== blenderHash
     ) {
       let blenderExe = Deno.env.get("BLENDER") || "";
@@ -1882,7 +1886,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
             blenderExporter,
             "--",
             northShoresideDir,
-            "nshore_tune.dff",
+            ...EASTERN_BLEND_COLLECTIONS,
           ],
           stdout: "inherit",
           stderr: "inherit",
@@ -1892,9 +1896,13 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
           Deno.exit(1);
         }
         await saveHash(easternBlend, blenderHash);
-        say.pass("Exported nshore_tune.dff & nshore_tune.col from Eastern Tunnel.blend");
+        say.pass(
+          "Exported nshore_tune.dff & nshore_tune.col and hill_tunnel2.dff from Eastern Tunnel.blend",
+        );
       } else {
-        say.skip("Blender not found; reusing existing nshore_tune.dff / nshore_tune.col");
+        say.skip(
+          "Blender not found; reusing existing nshore_tune.dff / nshore_tune.col / hill_tunnel2.dff",
+        );
       }
     }
   }
@@ -1927,6 +1935,15 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     join(cwd, "data", "maps", "generic.IDE"),
     join(cwd, "data", "maps", "landne", "landne.ipl"),
   ];
+  const hillTunnelHashes: string[] = [];
+  for (const dffName of HILL_TUNNEL_DFFS) {
+    const dffPath = join(northShoresideDir, dffName);
+    hillTunnelHashes.push(
+      (await allExist([dffPath]))
+        ? await sha256(await Deno.readFile(dffPath))
+        : `no-${dffName}`,
+    );
+  }
   const northShoresideHash = await sha256(
     [
       await Deno.readTextFile(northShoresideScript),
@@ -1937,6 +1954,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
       (await allExist([easternCol]))
         ? await sha256(await Deno.readFile(easternCol))
         : "no-eastern-col",
+      ...hillTunnelHashes,
     ].join("\n"),
   );
   let rebuiltNorthShoreside = false;
@@ -2463,7 +2481,9 @@ if (shouldRun(19, "models")) {
       say.heading("Step 19 (models): Packaging model overrides...");
       step20HeadingPrinted = true;
     }
-    const srcTunnelSet = new Set<string>(TUNNEL_DFFS.map((f) => f.toLowerCase()));
+    const srcTunnelSet = new Set<string>(
+      [...TUNNEL_DFFS, ...HILL_TUNNEL_DFFS].map((f) => f.toLowerCase()),
+    );
     const imgStagingDir = join(modStagingDir, "models", "gta3.img");
     await ensureDir(imgStagingDir);
     for (const fileName of imgFiles) {
@@ -2487,7 +2507,7 @@ if (shouldRun(19, "models")) {
 
   const srcTunnelDir = join(cwd, "src", "models", "North Shoreside");
   const srcTunnelFiles: string[] = [];
-  for (const fileName of TUNNEL_DFFS) {
+  for (const fileName of [...TUNNEL_DFFS, ...HILL_TUNNEL_DFFS]) {
     if (await allExist([join(srcTunnelDir, fileName)])) {
       srcTunnelFiles.push(fileName);
     }

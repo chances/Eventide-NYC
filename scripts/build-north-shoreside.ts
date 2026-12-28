@@ -2183,26 +2183,36 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
   await ensureDir(modelsCollDir);
   await ensureDir(landneDir);
 
-  // 1. Clean vanilla tunnels (hill_tunnel1 & hill_tunnel2) in-place
+  // 1. Analyse the human-authored hill tunnels in src/models/North Shoreside/.
+  // src/ is the source of truth: build.ts packages these DFFs verbatim, so they
+  // are never written back into data/models/gta3.img/. Collision and routes are
+  // derived from them, which requires them to need no cleanup.
+  const hillTunnelSrcDir = join(repoDir, "src", "models", "North Shoreside");
   const cleanedTunnels = new Map<string, CleanTunnel>();
   const tunnelReplacements = new Map<string, (modelId: number) => Uint8Array>();
 
   for (const spec of TUNNEL_SPECS) {
-    const rawBytes = imgReader.read(`${spec.name}.dff`);
+    const srcPath = join(hillTunnelSrcDir, `${spec.name}.dff`);
+    if (!(await fileExists(srcPath))) {
+      throw new Error(`Missing hill tunnel source of truth: ${srcPath}`);
+    }
+    const rawBytes = await Deno.readFile(srcPath);
     const rawDff = parseDff(rawBytes);
-    const cleaned = cleanTunnel(
-      spec,
-      rawDff,
-      {
-        serializeDff: (mesh, frameName, donorMatChunks) =>
-          serializeTerrainDff(mesh, frameName, donorMatChunks),
-        encodeCol: (name, id, verts, faces) =>
-          encodeColEntry(name, id, [], verts, faces),
-      },
-      rawBytes,
-    );
+    const cleaned = cleanTunnel(spec, rawDff, {
+      serializeDff: (mesh, frameName, donorMatChunks) =>
+        serializeTerrainDff(mesh, frameName, donorMatChunks),
+      encodeCol: (name, id, verts, faces) =>
+        encodeColEntry(name, id, [], verts, faces),
+    });
+    const { stripped, caps, flattened } = cleaned.counts;
+    if (stripped > 0 || caps > 0 || flattened > 0) {
+      throw new Error(
+        `${spec.name}: src/models/North Shoreside/${spec.name}.dff still has ` +
+          `${stripped} rubble/sign tris, ${caps} cap tris and ${flattened} floor verts ` +
+          `to clean up. Remove them in Blender so the rendered DFF matches its collision.`,
+      );
+    }
     cleanedTunnels.set(spec.name, cleaned);
-    await Deno.writeFile(join(modelsImgDir, `${spec.name}.dff`), cleaned.dff);
     tunnelReplacements.set(spec.name.toLowerCase(), (modelId) =>
       encodeColEntry(spec.name, modelId, [], cleaned.colVerts, cleaned.colFaces),
     );
@@ -2617,12 +2627,9 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
     if (idx < 0) throw new Error(`Missing ${nm} in rd_Road2C50.dff`);
     return rdDonor.matChunks[idx];
   };
-  const ht2Donor = parseDff(imgReader.read("hill_tunnel2.dff"));
-  const tunWallIdx = ht2Donor.mats.findIndex(
-    (m) => m.toLowerCase() === "block2",
-  );
-  if (tunWallIdx < 0) {
-    throw new Error("Missing BLOCK2 in hill_tunnel2.dff");
+  const ht2Block2Chunk = cleanedTunnels.get("hill_tunnel2")?.block2Chunk;
+  if (!ht2Block2Chunk) {
+    throw new Error("Missing BLOCK2 in src hill_tunnel2.dff");
   }
   const lp96Donor = parseDff(imgReader.read("landpart96.dff"));
   const findLp96Mat = (nm: string) => {
@@ -2635,7 +2642,7 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
     findRdMat("curb_64h"),
     findRdMat("pave04_128"),
     clif122.matChunks[grassIdx],
-    ht2Donor.matChunks[tunWallIdx],
+    ht2Block2Chunk,
     findLp96Mat("dirt64b"),
     findLp96Mat("dirt64b_grass"),
   ];
@@ -3536,8 +3543,10 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
 
   // 6. Patch landne.ipl (seed from vanilla LANDne.ipl so prior broken runs don't persist,
   // while preserving custom placements from sibling builders such as stairs and speed signs)
+    // Vanilla LANDne.ipl ships this placement commented out ("# 2614, hill_tunnel2, ...").
+    // Use the exact vanilla coordinates and add an active line.
     const HILL_TUNNEL2_INST =
-      "2614, hill_tunnel2, -280.278, 456.105, 93.9979, 1, 1, 1, 0, 0, 0, 1";
+      "2614, hill_tunnel2, -280.278015, 456.105011, 93.997902, 1, 1, 1, 0.000000, 0.000000, 0.000000, 1.000000";
     const iplPath = join(landneDir, "landne.ipl");
     const vanillaIplPath = join(gta3Dir, "data", "maps", "landne", "LANDne.ipl");
     const iplText = await Deno.readTextFile(vanillaIplPath);
@@ -3629,6 +3638,7 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
       `1360, trafficcone, 904.00, 1259.00, 189.54, 1, 1, 1, 0, 0, 0, 1`,
       ...routes.barrierPlacements(),
       ...hillTreeLines,
+      HILL_TUNNEL2_INST,
       ...siblingLines,
     ];
 
@@ -3644,20 +3654,18 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
         const parts = ln.split(",").map((s) => s.trim());
         const id = Number(parts[0]);
         const nm = parts[1]?.toLowerCase() ?? "";
-        if (id === 2614 || nm === "hill_tunnel2") return false;
+        // Also drops commented-out copies ("# 2614, hill_tunnel2"): the name still parses.
+        if (id === 2614 || nm === "hill_tunnel2") return true;
         if (MANAGED_IDS.has(id) || MANAGED_NAMES.has(nm)) return true;
         return routes.isStaleBarrier(id, Number(parts[2]), Number(parts[3]));
       },
     );
 
-    // Guarantee vanilla hill_tunnel2 placement is present inside the `inst` block
-    const finalIpl = patchedIpl.includes("hill_tunnel2")
-      ? patchedIpl
-      : patchedIpl.replace(
-          /^(inst\r?\n)([\s\S]*?)(\r?\nend)/m,
-          (_m, hdr: string, body: string, end: string) =>
-            `${hdr}${body}${body.endsWith("\n") ? "" : "\n"}${HILL_TUNNEL2_INST}${end}`,
-        );
+    // Verify an ACTIVE hill_tunnel2 placement exists in the inst block (not a commented line).
+    if (!/^2614,\s*hill_tunnel2,/m.test(patchedIpl)) {
+      throw new Error("landne.ipl: active hill_tunnel2 (2614) placement missing from inst block");
+    }
+    const finalIpl = patchedIpl;
 
     await Deno.writeTextFile(iplPath, finalIpl);
 

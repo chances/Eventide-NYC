@@ -1,5 +1,6 @@
 import { join, relative } from "@std/path";
 import { loadRepoEnv } from "./env.ts";
+import { lodCounterpartName } from "./lod.ts";
 import { parseColFile } from "./parsers/col.ts";
 import { parseDff } from "./parsers/dff.ts";
 import { parseIde } from "./parsers/ide.ts";
@@ -310,19 +311,11 @@ export async function loadSource(
     const isLod = inst.name.toLowerCase().startsWith("lod");
     const txd = ide?.txd ?? "";
 
-    // Heuristic LOD link match
-    let lodTarget: string | null = null;
-    if (!isLod) {
-      const lower = inst.name.toLowerCase();
-      for (const candidate of ideByName.keys()) {
-        if (
-          candidate.startsWith("lod") && candidate.includes(lower.slice(0, 6))
-        ) {
-          lodTarget = candidate;
-          break;
-        }
-      }
-    }
+    // LOD counterpart by GTA III naming (hill_tunnel2 -> LODl_tunnel2), when defined in IDE
+    const lodCandidate = isLod ? null : lodCounterpartName(inst.name);
+    const lodTarget = lodCandidate && ideByName.has(lodCandidate)
+      ? lodCandidate
+      : null;
 
     return {
       key: `${inst.sourceFile}:${idx}:${inst.id}:${inst.name}`,

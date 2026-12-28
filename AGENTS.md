@@ -7,6 +7,8 @@ Build, install, and run tasks for this repo. Paths for Sanny Builder and the gam
 - `deno task run`: runs install, then `scripts/run.ts`, which launches `gta3.exe` from the `GTA3` folder and waits for it to exit. It prints the exit verdict from the game logs and does not record telemetry.
 - `deno task mapper`: runs the Fresh 2.x + Three.js WebGPU visual map inspection workbench in `tools/mapper/` (`http://127.0.0.1:5173/`). Read-only against map/model files; bookmarks persist to `tools/mapper/annotations.json`.
 - `.env` holds `SANNY` and `GTA3`.
+- Headless Blender for inspection or export: don't pass `--factory-startup`. It disables the DragonFF addon that `tools/blender/export_dragonff.py` needs, so the export fails with `'Object' object has no attribute 'dff'`.
+- To see a change in the game: run `deno task install` (after the `gta3.exe` check), then list the in-game checks for the user. Don't launch or drive the game.
 
 ## Rules
 

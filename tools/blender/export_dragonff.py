@@ -31,6 +31,16 @@ def ensure_dragonff():
         raise RuntimeError("DragonFF addon (bl_ext.blender_org.dragonff) is not installed/enabled in Blender")
 
 
+def find_layer_collection(layer, name):
+    if layer.collection.name == name:
+        return layer
+    for child in layer.children:
+        found = find_layer_collection(child, name)
+        if found:
+            return found
+    return None
+
+
 def select_only(objs):
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
@@ -41,10 +51,23 @@ def select_only(objs):
         bpy.context.view_layer.objects.active = objs[0]
 
 
+def require_nonempty(path):
+    # DragonFF writes a 0-byte file when nothing is selected; fail the build instead of shipping it.
+    if os.path.getsize(path) == 0:
+        raise RuntimeError(f"DragonFF exported an empty file: {path}")
+
+
 def export_collection(col, out_dir):
     stem = col.name[:-4] if col.name.lower().endswith(".dff") else col.name
     dff_objs = [o for o in col.objects if o.type == "MESH" and getattr(o.dff, "type", "OBJ") != "COL"]
     col_objs = [o for o in col.objects if o.type == "MESH" and getattr(o.dff, "type", "OBJ") == "COL"]
+
+    # Objects in a viewport-hidden collection cannot be selected, so the export would
+    # silently select nothing. Make the collection visible for this (unsaved) session.
+    layer_col = find_layer_collection(bpy.context.view_layer.layer_collection, col.name)
+    if layer_col is not None:
+        layer_col.hide_viewport = False
+        layer_col.exclude = False
 
     if dff_objs:
         dff_path = os.path.join(out_dir, f"{stem}.dff")
@@ -57,6 +80,7 @@ def export_collection(col, out_dir):
             export_version="0x33002",
             check_existing=False,
         )
+        require_nonempty(dff_path)
         print(f"[dragonff] Exported {dff_path} ({len(dff_objs)} mesh(es))")
 
     if col_objs:
@@ -68,6 +92,7 @@ def export_collection(col, out_dir):
             export_version="1",
             check_existing=False,
         )
+        require_nonempty(col_path)
         # DragonFF names the COLL entry after the collection ("foo.dff"); normalize to model stem ("foo")
         with open(col_path, "r+b") as cf:
             data = bytearray(cf.read())
