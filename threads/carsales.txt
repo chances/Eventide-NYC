@@ -21,12 +21,13 @@ int WaitMsgCool = 0
 int $CarSalesLastPaidDay
 int $CarSalesListMask
 int $StauntonCars
+int $ShoresideCars
 int YdSphere = 0
 int YdBlip = 0
 int YdMsgCool = 0
+int ShGarage = 0
 int IntakeMsgCool = 0
 int LastWantedCar = 0
-int SecPending = 0
 int YdDoorOpen = 0
 
 while not Player.IsPlaying($player)
@@ -39,6 +40,11 @@ while true
         not Camera.GetFadingStatus()
         Game.HasSaveGameFinished()
     then
+        if ShGarage == 0
+        then
+            ShGarage = Garage.Create(-1115.5, 138.0, 57.5, -1107.5, 151.5, 62.5, GarageType.Mission)
+            Garage.Close(ShGarage)
+        end
         if and
             $CarSalesDone < 10
             not $CarDealerBlip == 0
@@ -307,9 +313,35 @@ while true
                     Blip.Remove(YdBlip)
                     YdBlip = 0
                 end
-                if not PlayerCar == LastWantedCar
+                if and
+                    $BarrierCOM == 0
+                    Streaming.IsCollisionInMemory(LevelName.Suburban)
                 then
-                    gosub @CheckIfWantedCar
+                    gosub @CheckIfShWanted
+                end
+                if Payout > 0
+                then
+                    if YdBlip == 0
+                    then
+                        YdBlip = Blip.AddForCoord(-1111.66, 146.00, 58.04)
+                        Blip.ChangeColor(YdBlip, BlipColor.Yellow)
+                        Blip.ChangeDisplay(YdBlip, BlipDisplay.BlipOnly)
+                    end
+                    if not PlayerCar == LastWantedCar
+                    then
+                        Text.PrintHelp('CS_WNSH')
+                        LastWantedCar = PlayerCar
+                    end
+                else
+                    if not YdBlip == 0
+                    then
+                        Blip.Remove(YdBlip)
+                        YdBlip = 0
+                    end
+                    if not PlayerCar == LastWantedCar
+                    then
+                        gosub @CheckIfWantedCar
+                    end
                 end
             end
         else
@@ -325,21 +357,29 @@ while true
         // STAUNTON IMPORT/EXPORT BAY ($garage_yd3) while $BarrierCOM == 1
         // or while Securicar delivery is still pending after Galinda2
         // =================================================================
-        SecPending = 0
-        if and
-            $GalindaMissionDone >= 2
-            $StauntonCars <= 14
+        CurDay = 0
+        if $GalindaMissionDone >= 2
         then
-            SecPending = 1
+            Payout = $StauntonCars
+            Payout /= 128
+            CarHP = Payout
+            CarHP /= 2
+            CarHP *= 2
+            Payout -= CarHP
+            if Payout == 0
+            then
+                CurDay = 1
+            end
         end
         if and
             $onmission == 0
             $OnCarSales == 0
+            $StauntonCars < 511
             Streaming.IsCollisionInMemory(LevelName.Commercial)
         then
             if or
                 $BarrierCOM == 1
-                SecPending == 1
+                CurDay == 1
             then
                 if YdSphere == 0
                 then
@@ -414,6 +454,78 @@ while true
                 YdDoorOpen = 0
             end
         end
+
+        // =================================================================
+        // SHORESIDE IMPORT/EXPORT BAY (impexpgrgesub) while $BarrierCOM == 0
+        // =================================================================
+        if and
+            $onmission == 0
+            $OnCarSales == 0
+            $BarrierCOM == 0
+            $ShoresideCars < 8191
+            Streaming.IsCollisionInMemory(LevelName.Suburban)
+        then
+            if YdSphere == 0
+            then
+                YdSphere = Sphere.Create(-1111.66, 146.00, 58.04, 3.0)
+            end
+
+            if and
+                Player.IsInAnyCar($player)
+                Player.LocateInCar3D($player, -1111.66, 150.85, 58.04, 8.0, 12.0, 4.0, False)
+            then
+                Player.StoreCarIsInNoSave($player, PlayerCar)
+                gosub @CheckIfShWanted
+                if Payout > 0
+                then
+                    if YdDoorOpen == 0
+                    then
+                        Garage.Open(ShGarage)
+                        YdDoorOpen = 1
+                    end
+                else
+                    if YdDoorOpen == 1
+                    then
+                        Garage.Close(ShGarage)
+                        YdDoorOpen = 0
+                    end
+                end
+            else
+                if YdDoorOpen == 1
+                then
+                    Garage.Close(ShGarage)
+                    YdDoorOpen = 0
+                end
+            end
+
+            if Player.LocateOnFoot3D($player, -1111.66, 146.00, 58.04, 3.2, 3.2, 2.5, False)
+            then
+                if YdMsgCool == 0
+                then
+                    Text.PrintHelp('CS_BAY')
+                    YdMsgCool = 1
+                end
+            else
+                if Player.LocateInCar3D($player, -1111.66, 146.00, 58.04, 3.2, 3.2, 2.5, False)
+                then
+                    Player.StoreCarIsInNoSave($player, PlayerCar)
+                    gosub @CheckShImportSale
+                else
+                    YdMsgCool = 0
+                end
+            end
+        else
+            if not YdSphere == 0
+            then
+                Sphere.Remove(YdSphere)
+                YdSphere = 0
+            end
+            if YdDoorOpen == 1
+            then
+                Garage.Close(ShGarage)
+                YdDoorOpen = 0
+            end
+        end
     else
         if not YdBlip == 0
         then
@@ -430,65 +542,74 @@ end
 Payout = 0
 BitFlag = 0
 
-// Act 1 Portland Stock (bits 0..3)
-if Car.IsModel(PlayerCar, #STALLION)
-then
-    Payout = 1200
-    BitFlag = 1
-end
+// Portland Stock (bits 0..10)
 if Car.IsModel(PlayerCar, #KURUMA)
 then
     Payout = 1000
+    BitFlag = 1
+end
+if Car.IsModel(PlayerCar, #PEREN)
+then
+    Payout = 900
     BitFlag = 2
+end
+if Car.IsModel(PlayerCar, #MANANA)
+then
+    Payout = 800
+    BitFlag = 4
+end
+if Car.IsModel(PlayerCar, #POLICE)
+then
+    Payout = 1500
+    BitFlag = 8
+end
+if Car.IsModel(PlayerCar, #TAXI)
+then
+    Payout = 950
+    BitFlag = 16
+end
+if Car.IsModel(PlayerCar, #CABBIE)
+then
+    Payout = 950
+    BitFlag = 32
+end
+if Car.IsModel(PlayerCar, #STALLION)
+then
+    Payout = 1200
+    BitFlag = 64
 end
 if Car.IsModel(PlayerCar, #IDAHO)
 then
     Payout = 900
-    BitFlag = 4
+    BitFlag = 128
 end
-if Car.IsModel(PlayerCar, #BFINJECT)
+if Car.IsModel(PlayerCar, #SENTINEL)
 then
     Payout = 1800
-    BitFlag = 8
+    BitFlag = 256
+end
+if Car.IsModel(PlayerCar, #MAFIA)
+then
+    Payout = 2200
+    BitFlag = 512
+end
+if Car.IsModel(PlayerCar, #ESPERANT)
+then
+    Payout = 1000
+    BitFlag = 1024
 end
 
-// Act 2 Staunton Stock (bits 4..6, requires $BarrierIND == 0)
-if $BarrierIND == 0
+if Payout > 0
 then
-    if Car.IsModel(PlayerCar, #YAKUZA)
+    CurDay = $CarSalesListMask
+    CurDay /= BitFlag
+    CarHP = CurDay
+    CarHP /= 2
+    CarHP *= 2
+    CurDay -= CarHP
+    if not CurDay == 0
     then
-        Payout = 2200
-        BitFlag = 16
-    end
-    if Car.IsModel(PlayerCar, #STINGER)
-    then
-        Payout = 2500
-        BitFlag = 32
-    end
-    if Car.IsModel(PlayerCar, #CHEETAH)
-    then
-        Payout = 3200
-        BitFlag = 64
-    end
-end
-
-// Act 3 Shoreside Stock (bits 7..9, requires $BarrierCOM == 0)
-if $BarrierCOM == 0
-then
-    if Car.IsModel(PlayerCar, #LANDSTAL)
-    then
-        Payout = 2000
-        BitFlag = 128
-    end
-    if Car.IsModel(PlayerCar, #YARDIE)
-    then
-        Payout = 2400
-        BitFlag = 256
-    end
-    if Car.IsModel(PlayerCar, #COLUMB)
-    then
-        Payout = 2800
-        BitFlag = 512
+        Payout = 0
     end
 end
 
@@ -519,16 +640,7 @@ then
     // Scale payout by condition (CarHP / 1000)
     Payout *= CarHP
     Payout /= 1000
-    CurDay = $CarSalesListMask
-    CurDay /= BitFlag
-    CarHP = CurDay
-    CarHP /= 2
-    CarHP *= 2
-    CurDay -= CarHP
-    if CurDay == 0
-    then
-        $CarSalesListMask += BitFlag
-    end
+    $CarSalesListMask += BitFlag
     Player.AddScore($player, Payout)
     Sound.AddOneOffSound(1233.00, -112.00, 13.94, ScriptSound.SoundPartMissionComplete)
     Text.PrintHelp('CS_ACQ')
@@ -556,101 +668,72 @@ end
 return
 
 // =========================================================================
-// STAUNTON LOT IMPORT/EXPORT ($garage_yd3 - sequential $StauntonCars)
+// STAUNTON LOT IMPORT/EXPORT ($garage_yd3 - $StauntonCars bitmask)
 // =========================================================================
 :CheckYdImportSale
 Payout = 0
+BitFlag = 0
 
-if and
-    $StauntonCars == 0
-    Car.IsModel(PlayerCar, #ESPERANT)
-then
-    Payout = 1000
-end
-if and
-    $StauntonCars == 1
-    Car.IsModel(PlayerCar, #LANDSTAL)
-then
-    Payout = 2000
-end
-if and
-    $StauntonCars == 2
-    Car.IsModel(PlayerCar, #KURUMA)
-then
-    Payout = 1000
-end
-if and
-    $StauntonCars == 3
-    Car.IsModel(PlayerCar, #PEREN)
-then
-    Payout = 900
-end
-if and
-    $StauntonCars == 4
-    Car.IsModel(PlayerCar, #STALLION)
-then
-    Payout = 1200
-end
-if and
-    $StauntonCars == 5
-    Car.IsModel(PlayerCar, #IDAHO)
-then
-    Payout = 900
-end
-if and
-    $StauntonCars == 6
-    Car.IsModel(PlayerCar, #SENTINEL)
-then
-    Payout = 1800
-end
-if and
-    $StauntonCars == 7
-    Car.IsModel(PlayerCar, #MANANA)
-then
-    Payout = 800
-end
-if and
-    $StauntonCars == 8
-    Car.IsModel(PlayerCar, #BLISTA)
-then
-    Payout = 1300
-end
-if and
-    $StauntonCars == 9
-    Car.IsModel(PlayerCar, #MOONBEAM)
-then
-    Payout = 1100
-end
-if and
-    $StauntonCars == 10
-    Car.IsModel(PlayerCar, #TAXI)
-then
-    Payout = 950
-end
-if and
-    $StauntonCars == 11
-    Car.IsModel(PlayerCar, #STINGER)
+if Car.IsModel(PlayerCar, #STINGER)
 then
     Payout = 2500
+    BitFlag = 1
 end
-if and
-    $StauntonCars == 12
-    Car.IsModel(PlayerCar, #CHEETAH)
+if Car.IsModel(PlayerCar, #CHEETAH)
 then
     Payout = 3200
+    BitFlag = 2
 end
-if and
-    $StauntonCars == 13
-    Car.IsModel(PlayerCar, #BANSHEE)
+if Car.IsModel(PlayerCar, #BANSHEE)
 then
     Payout = 3000
+    BitFlag = 4
+end
+if Car.IsModel(PlayerCar, #INFERNUS)
+then
+    Payout = 3500
+    BitFlag = 8
+end
+if Car.IsModel(PlayerCar, #YAKUZA)
+then
+    Payout = 2200
+    BitFlag = 16
+end
+if Car.IsModel(PlayerCar, #DIABLOS)
+then
+    Payout = 2000
+    BitFlag = 32
+end
+if Car.IsModel(PlayerCar, #BFINJECT)
+then
+    Payout = 1800
+    BitFlag = 64
+end
+if Car.IsModel(PlayerCar, #LANDSTAL)
+then
+    Payout = 2000
+    BitFlag = 256
 end
 if and
-    $StauntonCars == 14
     $GalindaMissionDone >= 2
     Car.IsModel(PlayerCar, #SECURICA)
 then
     Payout = 4500
+    BitFlag = 128
+end
+
+if Payout > 0
+then
+    CurDay = $StauntonCars
+    CurDay /= BitFlag
+    CarHP = CurDay
+    CarHP /= 2
+    CarHP *= 2
+    CurDay -= CarHP
+    if not CurDay == 0
+    then
+        Payout = 0
+    end
 end
 
 if Payout == 0
@@ -678,7 +761,7 @@ if CarHP >= 500
 then
     Payout *= CarHP
     Payout /= 1000
-    $StauntonCars += 1
+    $StauntonCars += BitFlag
     Player.AddScore($player, Payout)
     Sound.AddOneOffSound(260.00, -798.50, 27.95, ScriptSound.SoundPartMissionComplete)
     Text.PrintHelp('CS_ACQ')
@@ -716,107 +799,77 @@ return
 // =========================================================================
 :CheckIfYdWanted
 Payout = 0
-SecPending = 0
-if and
-    $GalindaMissionDone >= 2
-    $StauntonCars <= 14
+BitFlag = 0
+CurDay = 0
+if $GalindaMissionDone >= 2
 then
-    SecPending = 1
+    Payout = $StauntonCars
+    Payout /= 128
+    CarHP = Payout
+    CarHP /= 2
+    CarHP *= 2
+    Payout -= CarHP
+    if Payout == 0
+    then
+        CurDay = 1
+    end
+    Payout = 0
 end
 if or
     $BarrierCOM == 1
-    SecPending == 1
+    CurDay == 1
 then
-    if and
-        $StauntonCars == 0
-        Car.IsModel(PlayerCar, #ESPERANT)
+    if Car.IsModel(PlayerCar, #STINGER)
     then
-        Payout = 1
+        BitFlag = 1
+    end
+    if Car.IsModel(PlayerCar, #CHEETAH)
+    then
+        BitFlag = 2
+    end
+    if Car.IsModel(PlayerCar, #BANSHEE)
+    then
+        BitFlag = 4
+    end
+    if Car.IsModel(PlayerCar, #INFERNUS)
+    then
+        BitFlag = 8
+    end
+    if Car.IsModel(PlayerCar, #YAKUZA)
+    then
+        BitFlag = 16
+    end
+    if Car.IsModel(PlayerCar, #DIABLOS)
+    then
+        BitFlag = 32
+    end
+    if Car.IsModel(PlayerCar, #BFINJECT)
+    then
+        BitFlag = 64
+    end
+    if Car.IsModel(PlayerCar, #LANDSTAL)
+    then
+        BitFlag = 256
     end
     if and
-        $StauntonCars == 1
-        Car.IsModel(PlayerCar, #LANDSTAL)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 2
-        Car.IsModel(PlayerCar, #KURUMA)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 3
-        Car.IsModel(PlayerCar, #PEREN)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 4
-        Car.IsModel(PlayerCar, #STALLION)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 5
-        Car.IsModel(PlayerCar, #IDAHO)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 6
-        Car.IsModel(PlayerCar, #SENTINEL)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 7
-        Car.IsModel(PlayerCar, #MANANA)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 8
-        Car.IsModel(PlayerCar, #BLISTA)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 9
-        Car.IsModel(PlayerCar, #MOONBEAM)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 10
-        Car.IsModel(PlayerCar, #TAXI)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 11
-        Car.IsModel(PlayerCar, #STINGER)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 12
-        Car.IsModel(PlayerCar, #CHEETAH)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 13
-        Car.IsModel(PlayerCar, #BANSHEE)
-    then
-        Payout = 1
-    end
-    if and
-        $StauntonCars == 14
         $GalindaMissionDone >= 2
         Car.IsModel(PlayerCar, #SECURICA)
     then
-        Payout = 1
+        BitFlag = 128
+    end
+
+    if BitFlag > 0
+    then
+        CurDay = $StauntonCars
+        CurDay /= BitFlag
+        CarHP = CurDay
+        CarHP /= 2
+        CarHP *= 2
+        CurDay -= CarHP
+        if CurDay == 0
+        then
+            Payout = 1
+        end
     end
 end
 return
@@ -834,32 +887,68 @@ if and
     $CarSalesDone < 10
     $BarrierIND == 0
 then
-    SecPending = 0
+    CurDay = 0
     if and
         $CarSalesDone >= 8
         $BarrierCOM == 1
     then
-        SecPending = 1
+        CurDay = 1
     end
-    if SecPending == 0
+    if CurDay == 0
     then
-        if or
-            Car.IsModel(PlayerCar, #STALLION)
-            Car.IsModel(PlayerCar, #KURUMA)
-            Car.IsModel(PlayerCar, #IDAHO)
-            Car.IsModel(PlayerCar, #BFINJECT)
-            Car.IsModel(PlayerCar, #YAKUZA)
-            Car.IsModel(PlayerCar, #STINGER)
-            Car.IsModel(PlayerCar, #CHEETAH)
+        if Car.IsModel(PlayerCar, #KURUMA)
         then
-            Payout = 1
+            BitFlag = 1
         end
-        if $BarrierCOM == 0
+        if Car.IsModel(PlayerCar, #PEREN)
         then
-            if or
-                Car.IsModel(PlayerCar, #LANDSTAL)
-                Car.IsModel(PlayerCar, #YARDIE)
-                Car.IsModel(PlayerCar, #COLUMB)
+            BitFlag = 2
+        end
+        if Car.IsModel(PlayerCar, #MANANA)
+        then
+            BitFlag = 4
+        end
+        if Car.IsModel(PlayerCar, #POLICE)
+        then
+            BitFlag = 8
+        end
+        if Car.IsModel(PlayerCar, #TAXI)
+        then
+            BitFlag = 16
+        end
+        if Car.IsModel(PlayerCar, #CABBIE)
+        then
+            BitFlag = 32
+        end
+        if Car.IsModel(PlayerCar, #STALLION)
+        then
+            BitFlag = 64
+        end
+        if Car.IsModel(PlayerCar, #IDAHO)
+        then
+            BitFlag = 128
+        end
+        if Car.IsModel(PlayerCar, #SENTINEL)
+        then
+            BitFlag = 256
+        end
+        if Car.IsModel(PlayerCar, #MAFIA)
+        then
+            BitFlag = 512
+        end
+        if Car.IsModel(PlayerCar, #ESPERANT)
+        then
+            BitFlag = 1024
+        end
+        if BitFlag > 0
+        then
+            CurDay = $CarSalesListMask
+            CurDay /= BitFlag
+            CarHP = CurDay
+            CarHP /= 2
+            CarHP *= 2
+            CurDay -= CarHP
+            if CurDay == 0
             then
                 Payout = 1
             end
@@ -871,5 +960,228 @@ if Payout > 0
 then
     Text.PrintHelp('CS_WANT')
     LastWantedCar = PlayerCar
+end
+return
+
+// =========================================================================
+// SHORESIDE IMPORT/EXPORT (impexpgrgesub - $ShoresideCars bitmask)
+// =========================================================================
+:CheckShImportSale
+Payout = 0
+BitFlag = 0
+
+if Car.IsModel(PlayerCar, #BOBCAT)
+then
+    Payout = 1200
+    BitFlag = 1
+end
+if Car.IsModel(PlayerCar, #PONY)
+then
+    Payout = 1400
+    BitFlag = 2
+end
+if Car.IsModel(PlayerCar, #RUMPO)
+then
+    Payout = 1400
+    BitFlag = 4
+end
+if Car.IsModel(PlayerCar, #MULE)
+then
+    Payout = 1600
+    BitFlag = 8
+end
+if Car.IsModel(PlayerCar, #YANKEE)
+then
+    Payout = 1800
+    BitFlag = 16
+end
+if Car.IsModel(PlayerCar, #LINERUN)
+then
+    Payout = 2200
+    BitFlag = 32
+end
+if Car.IsModel(PlayerCar, #FLATBED)
+then
+    Payout = 2200
+    BitFlag = 64
+end
+if Car.IsModel(PlayerCar, #TRASH)
+then
+    Payout = 2400
+    BitFlag = 128
+end
+if Car.IsModel(PlayerCar, #MRWHOOP)
+then
+    Payout = 2500
+    BitFlag = 256
+end
+if Car.IsModel(PlayerCar, #BARRACKS)
+then
+    Payout = 3000
+    BitFlag = 512
+end
+if Car.IsModel(PlayerCar, #FIRETRUK)
+then
+    Payout = 3000
+    BitFlag = 1024
+end
+if Car.IsModel(PlayerCar, #ENFORCER)
+then
+    Payout = 3500
+    BitFlag = 2048
+end
+if Car.IsModel(PlayerCar, #SECURICA)
+then
+    Payout = 4500
+    BitFlag = 4096
+end
+
+if Payout > 0
+then
+    CurDay = $ShoresideCars
+    CurDay /= BitFlag
+    CarHP = CurDay
+    CarHP /= 2
+    CarHP *= 2
+    CurDay -= CarHP
+    if not CurDay == 0
+    then
+        Payout = 0
+    end
+end
+
+if Payout == 0
+then
+    if YdMsgCool == 0
+    then
+        Text.PrintHelp('CS_NO')
+        YdMsgCool = 1
+    end
+    return
+end
+
+if not Car.IsStopped(PlayerCar)
+then
+    if YdMsgCool == 0
+    then
+        Text.PrintHelp('CS_STOP')
+        YdMsgCool = 1
+    end
+    return
+end
+
+Car.GetHealth(PlayerCar, CarHP)
+if CarHP >= 500
+then
+    Payout *= CarHP
+    Payout /= 1000
+    $ShoresideCars += BitFlag
+    Player.AddScore($player, Payout)
+    Sound.AddOneOffSound(-1111.66, 146.00, 58.04, ScriptSound.SoundPartMissionComplete)
+    Text.PrintHelp('CS_ACQ')
+    Text.PrintWithNumberBig('CS_DELV', Payout, 3000, 1)
+    YdMsgCool = 0
+    if not YdBlip == 0
+    then
+        Blip.Remove(YdBlip)
+        YdBlip = 0
+    end
+
+    Camera.DoFade(1000, Fade.Out)
+    while Camera.GetFadingStatus()
+        wait 0
+    end
+    Char.WarpFromCarToCoord($scplayer, -1111.66, 155.50, 58.04)
+    Car.Delete(PlayerCar)
+    Garage.Close(ShGarage)
+    YdDoorOpen = 0
+    Camera.DoFade(1000, Fade.In)
+    while Camera.GetFadingStatus()
+        wait 0
+    end
+else
+    if YdMsgCool == 0
+    then
+        Text.PrintNow('CS_FIX', 3000, 1)
+        YdMsgCool = 1
+    end
+end
+return
+
+// =========================================================================
+// CHECK IF CURRENT PLAYER CAR IS WANTED BY SHORESIDE IMPORT/EXPORT GARAGE
+// =========================================================================
+:CheckIfShWanted
+Payout = 0
+BitFlag = 0
+
+if $BarrierCOM == 0
+then
+    if Car.IsModel(PlayerCar, #BOBCAT)
+    then
+        BitFlag = 1
+    end
+    if Car.IsModel(PlayerCar, #PONY)
+    then
+        BitFlag = 2
+    end
+    if Car.IsModel(PlayerCar, #RUMPO)
+    then
+        BitFlag = 4
+    end
+    if Car.IsModel(PlayerCar, #MULE)
+    then
+        BitFlag = 8
+    end
+    if Car.IsModel(PlayerCar, #YANKEE)
+    then
+        BitFlag = 16
+    end
+    if Car.IsModel(PlayerCar, #LINERUN)
+    then
+        BitFlag = 32
+    end
+    if Car.IsModel(PlayerCar, #FLATBED)
+    then
+        BitFlag = 64
+    end
+    if Car.IsModel(PlayerCar, #TRASH)
+    then
+        BitFlag = 128
+    end
+    if Car.IsModel(PlayerCar, #MRWHOOP)
+    then
+        BitFlag = 256
+    end
+    if Car.IsModel(PlayerCar, #BARRACKS)
+    then
+        BitFlag = 512
+    end
+    if Car.IsModel(PlayerCar, #FIRETRUK)
+    then
+        BitFlag = 1024
+    end
+    if Car.IsModel(PlayerCar, #ENFORCER)
+    then
+        BitFlag = 2048
+    end
+    if Car.IsModel(PlayerCar, #SECURICA)
+    then
+        BitFlag = 4096
+    end
+
+    if BitFlag > 0
+    then
+        CurDay = $ShoresideCars
+        CurDay /= BitFlag
+        CarHP = CurDay
+        CarHP /= 2
+        CarHP *= 2
+        CurDay -= CarHP
+        if CurDay == 0
+        then
+            Payout = 1
+        end
+    end
 end
 return
