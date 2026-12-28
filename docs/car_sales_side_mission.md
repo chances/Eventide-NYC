@@ -77,7 +77,7 @@ Each completed contract advances `$CarSalesDone` (`0 -> 10`), scales commission 
 | **7** | Closer | Test Drive | `#CHEETAH` | Showroom -> **Callahan Bridge -> Belleville Park (`-103.19, -441.43, 14.98`) -> Torrington (`245.59, -1207.57, 25.63`)** | `$BarrierIND == 0` | `\$6,500` (`+\$2,000`) |
 | **8** | Broker | Repo Intercept | `#INFERNUS` | **Fort Staunton Construction Yard** (`399.76, -279.55, 20.21`) -> Showroom (3 guards + 2★ LCPD) | `$BarrierIND == 0` | `\$8,000` (`+\$2,500`) |
 | **9** | Broker | VIP Delivery | `#STRETCH` | Capital Autos -> **Cedar Grove Mansion Driveway** (`-380.67, 295.00, 61.92`) (tight time + 0-crash bonus) | `$BarrierCOM == 0` | `\$10,000` (`+\$3,500`) |
-| **10** | Broker | Exotic Repo Finale | `#INFERNUS` | **Francis Intl Terminal / Pike Creek** (`-1069.20, -106.13, 42.64`) -> Lift Bridge ambush -> Showroom | `$BarrierCOM == 0` | `\$15,000` (`+\$5,000`) |
+| **10** | Broker | Exotic Repo Finale | `#INFERNUS` | **Francis International Terminal / Pike Creek** (`-1069.20, -106.13, 42.64`) -> Lift Bridge ambush -> Showroom | `$BarrierCOM == 0` | `\$15,000` (`+\$5,000`) |
 
 - **Gate Handling Before Staunton / Shoreside Unlock:** If the player clears Deal 4 while `$BarrierIND == 1` (or Deal 8 while `$BarrierCOM == 1`), Tommy prints a help prompt (*"Cross-island contracts will open once the bridges are clear — check the Acquisition Board or replay Portland runs in the meantime."*) and offers randomized **Portland / unlocked-island Acquisition & Delivery side-runs** until the next island unlocks.
 
