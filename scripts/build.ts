@@ -38,7 +38,7 @@ import {
   buildNorthShoreside,
   TUNNEL_DFFS,
 } from "./build-north-shoreside.ts";
-import { HILL_TUNNEL_DFFS } from "./north-tunnels.ts";
+import { EASTERN_BLEND_COLLECTIONS, HILL_TUNNEL_DFFS } from "./north-tunnels.ts";
 import { buildHudTxd } from "./build-hud-txd.ts";
 import { buildAmmunationBarricades } from "./build-ammunation-barricades.ts";
 import { buildWkwsAssets, WKWS_BILLBOARD_TXDS } from "./build-wkws-assets.ts";
@@ -1833,19 +1833,20 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
   const easternBlend = join(northShoresideDir, "Eastern Tunnel.blend");
   const easternDff = join(northShoresideDir, "nshore_tune.dff");
   const easternCol = join(northShoresideDir, "nshore_tune.col");
-  // Collections in Eastern Tunnel.blend exported to src/models/North Shoreside/
-  const EASTERN_BLEND_COLLECTIONS = ["nshore_tune.dff", "hill_tunnel2.dff"];
-  const hillTunnel2Dff = join(northShoresideDir, "hill_tunnel2.dff");
   if (await allExist([blenderExporter, easternBlend])) {
     const blenderHash = await sha256(
       [
         await Deno.readTextFile(blenderExporter),
         await sha256(await Deno.readFile(easternBlend)),
+        ...EASTERN_BLEND_COLLECTIONS,
       ].join("\n"),
     );
     if (
       forceArg ||
-      !(await allExist([easternDff, easternCol, hillTunnel2Dff])) ||
+      !(await allExist([
+        easternCol,
+        ...EASTERN_BLEND_COLLECTIONS.map((f) => join(northShoresideDir, f)),
+      ])) ||
       hashCache[easternBlend] !== blenderHash
     ) {
       let blenderExe = Deno.env.get("BLENDER") || "";
@@ -1894,11 +1895,11 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
         }
         await saveHash(easternBlend, blenderHash);
         say.pass(
-          "Exported nshore_tune.dff & nshore_tune.col and hill_tunnel2.dff from Eastern Tunnel.blend",
+          `Exported ${EASTERN_BLEND_COLLECTIONS.join(", ")} & nshore_tune.col from Eastern Tunnel.blend`,
         );
       } else {
         say.skip(
-          "Blender not found; reusing existing nshore_tune.dff / nshore_tune.col / hill_tunnel2.dff",
+          `Blender not found; reusing existing ${EASTERN_BLEND_COLLECTIONS.join(", ")} & nshore_tune.col`,
         );
       }
     }

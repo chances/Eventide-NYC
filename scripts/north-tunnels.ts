@@ -2,8 +2,8 @@
  * north-tunnels.ts
  *
  * Analyses the human-authored hill_tunnel1 / hill_tunnel2 DFFs in
- * src/models/North Shoreside/ (the source of truth; hill_tunnel2 is exported
- * from Eastern Tunnel.blend). Derives matching collision from their geometry
+ * src/models/North Shoreside/ (the source of truth; both are exported from
+ * Eastern Tunnel.blend). Derives matching collision from their geometry
  * and reports the exact open-end frame so the swept tube in north-routes.ts
  * joins flush. Nothing is stripped: any rubble, sign, cap or floor flattening
  * that the analysis would apply is reported in `counts` so the caller can
@@ -64,6 +64,9 @@ export const TUNNEL_SPECS: TunnelSpec[] = [
 
 /** Hill tunnel DFFs packaged from src/models/North Shoreside/. */
 export const HILL_TUNNEL_DFFS = TUNNEL_SPECS.map((s) => `${s.name}.dff`);
+
+/** Collections in Eastern Tunnel.blend exported to src/models/North Shoreside/. */
+export const EASTERN_BLEND_COLLECTIONS = ["nshore_tune.dff", ...HILL_TUNNEL_DFFS];
 
 const STRIP_MATS = new Set(["alumox64", "tunnel_128", "rubble128hv"]);
 
