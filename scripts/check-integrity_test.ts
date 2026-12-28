@@ -1,6 +1,10 @@
 import { assertEquals } from "@std/assert";
 import { lintScripts } from "./lint-scripts.ts";
-import { checkStringsFxt, validateBinaryAsset } from "./check-integrity.ts";
+import {
+  checkHandlingNames,
+  checkStringsFxt,
+  validateBinaryAsset,
+} from "./check-integrity.ts";
 
 Deno.test("lintScripts catches Alloc slot collisions and ~s~ tokens", () => {
   const problems = lintScripts({
@@ -27,6 +31,13 @@ Deno.test("checkStringsFxt flags duplicate keys and ~s~", () => {
   const { keys, problems } = checkStringsFxt("KEY1 Hello ~w~world\nKEY1 Duplicate ~s~tag\n");
   assertEquals(keys.has("KEY1"), true);
   assertEquals(problems.length, 2);
+});
+
+Deno.test("checkHandlingNames flags names gta3.exe does not know", () => {
+  const ide = "cars\n152, maverick, maverick, car, MAVERICK, MAVERIC, ignore\n" +
+    "90, landstal, landstal, car, LANDSTAL, LANDSTK, ignore\nend\n";
+  const cfg = "; comment\nHELI 25500.0\nMAVERICK 5000.0\n";
+  assertEquals(checkHandlingNames(ide, cfg).length, 2);
 });
 
 Deno.test("validateBinaryAsset validates COL and TXD headers", () => {

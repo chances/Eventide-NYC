@@ -47,6 +47,43 @@ export function checkStringsFxt(fxtText: string): {
   return { keys, problems };
 }
 
+/** The only handling names `gta3.exe` 1.0 knows (`cHandlingDataMgr::GetHandlingId`, table at `0x6013E8`). */
+const HANDLING_NAMES = new Set(
+  ("LANDSTAL IDAHO STINGER LINERUN PEREN SENTINEL PATRIOT FIRETRUK TRASH STRETCH MANANA " +
+    "INFERNUS BLISTA PONY MULE CHEETAH AMBULAN FBICAR MOONBEAM ESPERANT TAXI KURUMA BOBCAT " +
+    "MRWHOOP BFINJECT POLICE ENFORCER SECURICA BANSHEE PREDATOR BUS RHINO BARRACKS TRAIN HELI " +
+    "DODO COACH CABBIE STALLION RUMPO RCBANDIT BELLYUP MRWONGS MAFIA YARDIE YAKUZA DIABLOS " +
+    "COLUMB HOODS AIRTRAIN DEADDODO SPEEDER REEFER PANLANT FLATBED YANKEE BORGNINE").split(" "),
+);
+
+/**
+ * Flags handling names in `default.ide` `cars` rows and `handling.cfg` that the game
+ * does not know. It returns an out-of-bounds handling slot for them, which gives the
+ * vehicle garbage suspension values and crashes at `0x00555333`.
+ */
+export function checkHandlingNames(ideText: string, cfgText: string): string[] {
+  const problems: string[] = [];
+  let inCars = false;
+  for (const [idx, raw] of ideText.split(/\r?\n/).entries()) {
+    const line = raw.split("#")[0].trim();
+    if (line.toLowerCase() === "cars") inCars = true;
+    else if (line.toLowerCase() === "end") inCars = false;
+    else if (inCars && line) {
+      const name = line.split(",")[4]?.trim().toUpperCase();
+      if (name && !HANDLING_NAMES.has(name)) {
+        problems.push(`data/default.ide:${idx + 1}: unknown handling name "${name}"`);
+      }
+    }
+  }
+  for (const [idx, raw] of cfgText.split(/\r?\n/).entries()) {
+    const name = raw.match(/^([A-Za-z]\w*)\s/)?.[1];
+    if (name && !HANDLING_NAMES.has(name.toUpperCase())) {
+      problems.push(`data/handling.cfg:${idx + 1}: unknown handling name "${name}"`);
+    }
+  }
+  return problems;
+}
+
 /** Checks binary headers and sizes for `.col`, `.dff`, and `.txd` files. */
 export function validateBinaryAsset(
   relPath: string,
@@ -336,6 +373,16 @@ export async function checkAllIntegrity(
     } catch {
       // Optional
     }
+  }
+
+  // 4c. Vehicle handling names must be ones the exe knows
+  try {
+    problems.push(...checkHandlingNames(
+      await Deno.readTextFile(join(root, "data", "default.ide")),
+      await Deno.readTextFile(join(root, "data", "handling.cfg")),
+    ));
+  } catch {
+    // Optional
   }
 
   // 5. Cross-plugin ASI hook/patch conflict scan

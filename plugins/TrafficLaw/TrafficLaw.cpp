@@ -1759,7 +1759,13 @@ void __fastcall Hook_AutomobileProcessControl(void *self, uintptr_t) {
   void *playerVeh = findPlayerVeh();
   const bool isPlayerVehicle = (playerVeh != nullptr && playerVeh == self);
   g_playerVehicleInProcessControl = isPlayerVehicle;
+#if defined(EVENTIDE_DEBUG) && EVENTIDE_DEBUG
+  EventideDebug::CheckPhysical(self, "before CAutomobile::ProcessControl");
+#endif
   g_origAutomobileProcessControl(self);
+#if defined(EVENTIDE_DEBUG) && EVENTIDE_DEBUG
+  EventideDebug::CheckPhysical(self, "after CAutomobile::ProcessControl");
+#endif
   g_playerVehicleInProcessControl = false;
 
   if (tame && ShouldTameVehicle(self, playerPed)) {

@@ -32,32 +32,6 @@
       "createdAt": "2026-12-28T00:52:37.692Z"
     },
     {
-      "id": "ann-1798418722020",
-      "title": "Missing high-LOD for port-hole",
-      "coords": [
-        -280.278015,
-        456.105011,
-        93.997902
-      ],
-      "camera": {
-        "pos": [
-          -255.17761460798016,
-          371.4093225966253,
-          125.71347352344937
-        ],
-        "target": [
-          -296.1664490517359,
-          483.6965512126709,
-          70.1307856142441
-        ]
-      },
-      "objectName": "LODl_tunnel2",
-      "category": "general",
-      "status": "resolved",
-      "note": "We need to remodel/fix this Shorside eastern tunnelport-hole",
-      "createdAt": "2026-12-28T00:45:22.020Z"
-    },
-    {
       "id": "ann-tunnel-porthole",
       "title": "Tunnel port-hole non-render & fall-through",
       "coords": [

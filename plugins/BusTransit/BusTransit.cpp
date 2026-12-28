@@ -1958,10 +1958,9 @@ void DrawBusHud() {
   drawFonts();
 }
 
-int __cdecl Hook_ProcessColModels(const void *matA, const void *colA,
-                                  const void *matB, const void *colB,
-                                  void *aSphereColPoints, void *aLineColPoints,
-                                  float *aLineMaxTouchDist) {
+int __cdecl ProcessColModelsWithLineBuffers(
+    const void *matA, const void *colA, const void *matB, const void *colB,
+    void *aSphereColPoints, void *aLineColPoints, float *aLineMaxTouchDist) {
   // Multiple vanilla callers (0x4541FE, 0x4CC2D8, 0x530880, etc.) pass NULL
   // for line outputs even when colA is a vehicle with 4 suspension lines,
   // causing CCollision::TestLineTriangle (0x40F669) to dereference NULL.
@@ -2002,6 +2001,22 @@ int __cdecl Hook_ProcessColModels(const void *matA, const void *colA,
   }
   return g_origProcessColModels(matA, colA, matB, colB, aSphereColPoints,
                                 aLineColPoints, aLineMaxTouchDist);
+}
+
+int __cdecl Hook_ProcessColModels(const void *matA, const void *colA,
+                                  const void *matB, const void *colB,
+                                  void *aSphereColPoints, void *aLineColPoints,
+                                  float *aLineMaxTouchDist) {
+  const int count = ProcessColModelsWithLineBuffers(
+      matA, colA, matB, colB, aSphereColPoints, aLineColPoints,
+      aLineMaxTouchDist);
+#if defined(EVENTIDE_DEBUG) && EVENTIDE_DEBUG
+  EventideDebug::CheckColModels(
+      matA, colA, matB, colB, aSphereColPoints, count, aLineColPoints,
+      aLineMaxTouchDist,
+      colA ? FieldAt<int16_t>(colA, OFF_COLMODEL_NUM_LINES) : 0);
+#endif
+  return count;
 }
 
 void __cdecl Hook_ScriptsProcess() {
