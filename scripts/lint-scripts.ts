@@ -211,8 +211,17 @@ export function lintScripts(
   return problems;
 }
 
-/** Reads the project sources under `root` and lints them. */
-export async function lintProject(root: string): Promise<string[]> {
+/** The project sources the script lint and the savegame check read, keyed by repo-relative path. */
+export interface ProjectSources {
+  pins: Record<string, string>;
+  utils: Record<string, string>;
+  threads: Record<string, string>;
+  main: string;
+  stringsFxt?: string;
+}
+
+/** Reads the project sources under `root`. */
+export async function readProjectSources(root: string): Promise<ProjectSources> {
   const pins: Record<string, string> = {};
   const utils: Record<string, string> = {};
   for await (const entry of Deno.readDir(join(root, "utils"))) {
@@ -243,7 +252,24 @@ export async function lintProject(root: string): Promise<string[]> {
     // Optional
   }
 
-  return lintScripts({ pins, threads, utils, main, stringsFxt });
+  return { pins, utils, threads, main, stringsFxt };
+}
+
+/** Reads the project sources under `root` and lints them. */
+export async function lintProject(root: string): Promise<string[]> {
+  return lintScripts(await readProjectSources(root));
+}
+
+/** Highest slot index pinned by any `Alloc` call in the project's scripts; 0 when none. */
+export async function loadMaxPinnedSlot(root: string): Promise<number> {
+  const sources = await readProjectSources(root);
+  const all: Record<string, string> = {
+    ...sources.pins,
+    ...sources.utils,
+    ...sources.threads,
+    "main.txt": sources.main,
+  };
+  return parseAllocs(all).reduce((max, a) => Math.max(max, a.index), 0);
 }
 
 /** Prints problems and exits 1 when any exist. */

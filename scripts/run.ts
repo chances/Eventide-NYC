@@ -1,15 +1,14 @@
 /**
  * run.ts
  *
- * Launches GTA III from the installation directory specified in .env, waits for it to exit, and captures the
- * telemetry that sockets.cleo streams meanwhile (see telemetry.ts) to dist/telemetry/run-<stamp>.jsonl.
- * `--events` also prints each packet and the exit verdict as event lines (see run-events.ts).
+ * Prints the savegame status, launches GTA III from the installation directory specified in .env, waits for
+ * it to exit, and says from the game logs whether it quit or crashed.
  */
 
-import { dirname, join } from "@std/path";
+import { join } from "@std/path";
 import { diagnoseExit } from "./game-exit.ts";
 import { say } from "./log.ts";
-import { eventLine, type RunEvent } from "./run-events.ts";
+import { currentSavegameStatus } from "./savegame-compat.ts";
 
 const gta3Base = Deno.env.get("GTA3");
 const gta3Exe = Deno.env.get("GTA3_EXE");
@@ -30,6 +29,8 @@ try {
   Deno.exit(1);
 }
 
+await warnSavegameBreak();
+
 say.info(`Launching Grand Theft Auto III: ${exePath}`);
 
 const command = new Deno.Command(exePath, {
@@ -42,6 +43,21 @@ say.wait("Waiting for the game to exit");
 const status = await child.status;
 
 reportExit(status.code);
+
+/** Prints a banner before launch when main.scm would break saves from the last playtest drop. Never blocks the launch. */
+async function warnSavegameBreak() {
+  const status = await currentSavegameStatus(Deno.cwd());
+  if (status.kind === "break") {
+    const rule = "=".repeat(72);
+    say.error(rule);
+    say.error("SAVEGAME BREAK: saves from the last playtest drop will NOT load");
+    for (const reason of status.reasons) say.fail(`  ${reason}`);
+    say.error("Playtesters: start a new game from the intro.");
+    say.error(rule);
+  } else {
+    say.skip(`Savegame status: ${status.reasons[0] ?? "main.scm matches the baseline"}`);
+  }
+}
 
 /** A game log's text, or "" when it is missing or was last written before this launch. */
 async function freshLog(...path: string[]): Promise<string> {
@@ -78,51 +94,3 @@ async function reportExit(code: number) {
   }
 }
 
-/** The channel's DEBUG_* name, or its number. */
-function channelName(channel: number): string {
-  return names.get(channel) ?? `CHANNEL_${channel}`;
-}
-
-function describe(event: TimedPacket): string {
-  const time = `+${(event.t / 1000).toFixed(1)}s`.padEnd(9);
-  if (event.type === "debug") {
-    return `${time}${channelName(event.channel)} ${event.kind} ${event.value}`;
-  }
-  const [x, y, z] = event.pos.map((n) => n.toFixed(1));
-  return `${time}${event.type.toUpperCase()} ${x}, ${y}, ${z} h${event.heading.toFixed(
-    0,
-  )}`;
-}
-
-function report(summary: Summary, path: string) {
-  if (summary.packets === 0) {
-    say.skip("No telemetry received. Is sockets.cleo installed?");
-    return;
-  }
-  say.heading("Telemetry");
-  const channels = [...summary.channels].sort(([a], [b]) => a - b);
-  for (const [channel, stats] of channels) {
-    const range =
-      stats.min === stats.max ? "" : `  range ${stats.min}..${stats.max}`;
-    say.text(
-      `${channelName(channel).padEnd(
-        26,
-      )}${stats.kind}  n=${stats.count}  last=${stats.last}${range}`,
-    );
-  }
-  say.text(
-    `Positions ${summary.positions}, F8 captures ${summary.captures}` +
-      (summary.lastPosition ? `, last ${describe(summary.lastPosition)}` : ""),
-  );
-  say.skip("Last events:");
-  for (const event of summary.recent) say.skip(`  ${describe(event)}`);
-  say.skip(`Log: ${path}`);
-}
-
-const names = new Map<number, string>([
-  [0, "PLAYER_ACTOR"],
-  [1, "PLAYER_CHAR"],
-  [2, "PLAYER_PED"],
-  [3, "MISSION"],
-  [4, "THREAD"],
-]);

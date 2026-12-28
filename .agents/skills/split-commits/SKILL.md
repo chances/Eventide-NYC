@@ -31,7 +31,7 @@ Keep source and compiled artifacts in the same commit:
 | :--- | :--- |
 | **CLEO threads** | `threads/<name>.txt` + compiled `threads/<name>.cm` (and `utils/*_globals.txt` if modified for it) |
 | **ASI plugins** | `plugins/<Name>/*.cpp` / `*.hpp` + `plugins/<Name>/<Name>.asi` |
-| **`main.scm` / integrity** | `main.txt` + `scripts/check-integrity.ts` (`FROZEN_MAIN_SCM_BYTES`) |
+| **`main.scm` / integrity** | `main.txt` + `scripts/check-integrity.ts` (savegame status in `scripts/savegame-compat.ts`) |
 | **Asset builders** | `scripts/build-*.ts` + generated `data/models/*.txd` or `*.col` |
 | **Build & E2E tooling** | `deno.jsonc` + `scripts/build.ts` + `scripts/test-e2e.ts` |
 | **Docs / story** | `docs/*` in their own commit |

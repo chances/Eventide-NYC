@@ -57,6 +57,8 @@ import { buildClothesPickupAssets } from "./build-clothes-pickup.ts";
 import { buildSaveCdAssets } from "./build-savecd-assets.ts";
 import { buildCedarGarageDoor } from "./build-cedar-garage-door.ts";
 import { buildWchospitalTxd } from "./build-wchospital-txd.ts";
+import { readBuildCache, updateBuildCache } from "./build-cache.ts";
+import { currentSavegameStatus } from "./savegame-compat.ts";
 
 // Bisection / filtering arguments
 const args = Deno.args;
@@ -65,7 +67,6 @@ const forceArg = args.includes("--force");
 const debugBuild =
   args.includes("--debug") || Deno.env.get("DEBUG")?.toLowerCase() === "true";
 const skipChecks = args.includes("--skip-checks");
-const allowMainScmChange = args.includes("--allow-main-scm-change");
 const testHarnessArg = args.includes("--test-harness");
 const onlyArg = args
   .find((a) => a.startsWith("--only="))
@@ -383,14 +384,6 @@ async function hashScript(path: string): Promise<string> {
   );
 }
 
-const cachePath = join(Deno.cwd(), "dist", ".build-cache.json");
-let hashCache: Record<string, string> = {};
-try {
-  hashCache = JSON.parse(await Deno.readTextFile(cachePath));
-} catch {
-  // No cache yet; everything compiles
-}
-
 async function allExist(paths: string[]): Promise<boolean> {
   for (const path of paths) {
     try {
@@ -402,10 +395,14 @@ async function allExist(paths: string[]): Promise<boolean> {
   return true;
 }
 
+// Snapshot for comparisons. Writes go through updateBuildCache, which re-reads the file, so this
+// snapshot never overwrites keys another writer put on disk during the run.
+const hashCache: Record<string, unknown> = await readBuildCache(Deno.cwd());
+
+/** Writes one script hash, keeping every key already on disk (see build-cache.ts). */
 async function saveHash(key: string, hash: string) {
   hashCache[key] = hash;
-  await ensureDir(dirname(cachePath));
-  await Deno.writeTextFile(cachePath, JSON.stringify(hashCache, null, 2));
+  await updateBuildCache(Deno.cwd(), key, hash);
 }
 
 /**
@@ -515,7 +512,7 @@ await ensureDir(modStagingDir);
 
 if (!skipChecks) {
   say.heading("Pre-build: Running static & binary integrity checks...");
-  await checkIntegrityOrExit(cwd, { allowMainScmChange });
+  await checkIntegrityOrExit(cwd);
 } else {
   say.skip("Pre-build: Skipped integrity checks (--skip-checks)");
 }
@@ -2956,8 +2953,20 @@ try {
 }
 
 if (!skipChecks) {
-  say.heading("Post-build: Verifying generated assets & main.scm freeze...");
-  await checkIntegrityOrExit(cwd, { allowMainScmChange });
+  say.heading("Post-build: Verifying generated assets...");
+  await checkIntegrityOrExit(cwd);
+}
+
+// Savegame status never fails the build; `run` shows the loud banner and `savegame:accept` moves the baseline.
+say.heading("Savegame status (main.scm)...");
+const savegameStatus = await currentSavegameStatus(cwd);
+if (savegameStatus.kind === "break") {
+  say.error("main.scm would break saves from the last playtest drop:");
+  for (const reason of savegameStatus.reasons) say.fail(`  ${reason}`);
+} else if (savegameStatus.kind === "ok") {
+  say.pass("main.scm matches the savegame baseline");
+} else {
+  for (const reason of savegameStatus.reasons) say.skip(`  ${reason}`);
 }
 
 // Packaging archive into dist/Drag-N-Drop.zip
