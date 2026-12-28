@@ -13,7 +13,7 @@ if $onmission == 0
 then
     $onmission = 1
     if and
-        $CarSalesDone == 4
+        $CarSalesDone == 3
         $BarrierIND == 1
     then
         Text.PrintHelp('CS_GAT')
@@ -39,12 +39,12 @@ then
                 Passed = RunSingleStageDeal(#KURUMA, 1335.20, -254.84, 49.63, 90.0, 1233.00, -112.00, 13.94, 2, 2000, 500, 2)
             case 2 // Deal 3: Infernus Test Drive -> Chinatown -> Red Light -> Showroom
                 Passed = RunTestDrive(#INFERNUS, 1024.46, -492.50, 13.80, 946.00, -490.50, 13.80, 3, 2500, 750)
-            case 3 // Deal 4: Rolling Mafia Repo -> Showroom
-                Passed = RunRollingRepo(#MAFIA, 1274.50, -954.00, 13.93, 180.0, 4, 3500, 1000)
+            case 3 // Deal 4: Rolling Mafia Repo (Staunton) -> Showroom
+                Passed = RunRollingRepo(#MAFIA, 41.81, -941.43, 25.00, 0.0, 4, 3500, 1000)
             case 4 // Deal 5: Stinger -> Newport Condo
                 Passed = RunSingleStageDeal(#STINGER, 1222.00, -112.00, 13.94, 0.0, 481.91, -734.38, 15.00, 5, 4500, 1250, 0)
             case 5 // Deal 6: Yakuza Repo (2 guards) -> Showroom
-                Passed = RunSingleStageDeal(#YAKUZA, -100.00, -90.00, 15.13, 180.0, 1233.00, -112.00, 13.94, 6, 5500, 1500, 3)
+                Passed = RunSingleStageDeal(#YAKUZA, -22.02, -367.03, 15.13, 90.0, 1233.00, -112.00, 13.94, 6, 5500, 1500, 3)
             case 6 // Deal 7: Cheetah Staunton Test Drive -> Belleville -> Torrington -> Showroom
                 Passed = RunTestDrive(#CHEETAH, -103.19, -441.43, 14.98, 245.59, -1207.57, 25.63, 7, 6500, 2000)
             case 7 // Deal 8: Infernus Fort Staunton Repo (3 guards + 2★) -> Showroom
@@ -111,10 +111,10 @@ function RunSingleStageDeal(Model: int, CarX: float, CarY: float, CarZ: float, H
     end
     if Mode == 3
     then
-        Stage = Char.Create(PedType.Gang4, #GANG07, -102.00, -88.00, 15.13)
+        Stage = Char.Create(PedType.Gang4, #GANG07, -24.00, -364.50, 15.13)
         Char.GiveWeapon(Stage, WeaponType.Uzi, 120)
         Char.MarkAsNoLongerNeeded(Stage)
-        Stage = Char.Create(PedType.Gang4, #GANG07, -98.00, -92.00, 15.13)
+        Stage = Char.Create(PedType.Gang4, #GANG07, -24.00, -369.50, 15.13)
         Char.GiveWeapon(Stage, WeaponType.Pistol, 60)
         Char.MarkAsNoLongerNeeded(Stage)
         Streaming.MarkModelAsNoLongerNeeded(#GANG07)
@@ -510,8 +510,11 @@ function RunRollingRepo(Model: int, CarX: float, CarY: float, CarZ: float, Headi
     G2 = Char.CreateAsPassenger(CarH, PedType.Gang1, #GANG01, 0)
     Char.GiveWeapon(G1, WeaponType.Pistol, 60)
     Char.GiveWeapon(G2, WeaponType.Pistol, 60)
-    Car.SetCruiseSpeed(CarH, 18.0)
-    Car.SetDrivingStyle(CarH, DrivingMode.AvoidCars)
+    Car.SetCruiseSpeed(CarH, 13.0)
+    Car.SetDrivingStyle(CarH, DrivingMode.StopForCars)
+    Car.GotoCoordinates(CarH, -103.19, -441.43, 14.98)
+    Prompt = 1
+    Heading = 0.0
     Streaming.MarkModelAsNoLongerNeeded(Model)
     Streaming.MarkModelAsNoLongerNeeded(#GANG01)
 
@@ -554,44 +557,114 @@ function RunRollingRepo(Model: int, CarX: float, CarY: float, CarZ: float, Headi
                     Car.MarkAsNoLongerNeeded(CarH)
                 end
             end
-            if not Prompt == 0
-            then
-                if not Char.IsDead(Prompt)
-                then
-                    Char.MarkAsNoLongerNeeded(Prompt)
-                end
-            end
             cleo_return 1 0
         end
         if Stage == 0
         then
-            if and
-                not Prompt == 0
-                Heading == 0.0
+            if Heading == 0.0
             then
-                if not Char.IsDead(Prompt)
+                Stage = 0
+                if and
+                    Prompt == 0
+                    Car.Locate3D(CarH, 251.81, -67.00, 19.70, 14.0, 14.0, 6.0, False)
                 then
-                    Char.GetHealth(Prompt, Stage)
-                    if Stage < 100
-                    then
-                        Char.SetObjKillPlayerAnyMeans(Prompt, $player)
-                        Heading = 1.0
-                    end
+                    Stage = 1
+                end
+                if and
+                    Prompt == 1
+                    Car.Locate3D(CarH, -103.19, -441.43, 14.98, 14.0, 14.0, 6.0, False)
+                then
+                    Stage = 1
+                end
+                if and
+                    Prompt == 2
+                    Car.Locate3D(CarH, 41.81, -696.43, 25.00, 14.0, 14.0, 6.0, False)
+                then
+                    Stage = 1
+                end
+                if and
+                    Prompt == 3
+                    Car.Locate3D(CarH, 251.81, -696.43, 25.00, 14.0, 14.0, 6.0, False)
+                then
+                    Stage = 1
+                end
+                if and
+                    Prompt == 4
+                    Car.Locate3D(CarH, 41.81, -941.43, 25.00, 14.0, 14.0, 6.0, False)
+                then
+                    Stage = 1
+                end
+                if and
+                    Prompt == 5
+                    Car.Locate3D(CarH, 41.81, -1121.43, 25.00, 14.0, 14.0, 6.0, False)
+                then
+                    Stage = 1
+                end
+                if and
+                    Prompt == 6
+                    Car.Locate3D(CarH, 251.81, -1121.43, 25.00, 14.0, 14.0, 6.0, False)
+                then
+                    Stage = 1
+                end
+                if and
+                    Prompt == 7
+                    Car.Locate3D(CarH, 245.59, -1207.57, 25.63, 14.0, 14.0, 6.0, False)
+                then
+                    Stage = 1
+                end
+                if Stage == 1
+                then
                     Stage = 0
+                    0209: Prompt = random_int 0 8
+                    switch Prompt
+                        case 0
+                            Car.GotoCoordinates(CarH, 251.81, -67.00, 19.70)
+                        case 1
+                            Car.GotoCoordinates(CarH, -103.19, -441.43, 14.98)
+                        case 2
+                            Car.GotoCoordinates(CarH, 41.81, -696.43, 25.00)
+                        case 3
+                            Car.GotoCoordinates(CarH, 251.81, -696.43, 25.00)
+                        case 4
+                            Car.GotoCoordinates(CarH, 41.81, -941.43, 25.00)
+                        case 5
+                            Car.GotoCoordinates(CarH, 41.81, -1121.43, 25.00)
+                        case 6
+                            Car.GotoCoordinates(CarH, 251.81, -1121.43, 25.00)
+                        case 7
+                            Car.GotoCoordinates(CarH, 245.59, -1207.57, 25.63)
+                    end
+                end
+
+                Car.GetHealth(CarH, HP)
+                if or
+                    HP < 900
+                    not Char.IsStillAlive(G1)
+                    not Char.IsStillAlive(G2)
+                    Player.IsInCar($player, CarH)
+                then
+                    Heading = 1.0
+                    Car.SetCruiseSpeed(CarH, 0.0)
+                    if not Char.IsDead(G1)
+                    then
+                        if Char.IsInCar(G1, CarH)
+                        then
+                            Char.SetObjLeaveCar(G1, CarH)
+                        end
+                        Char.SetObjKillPlayerAnyMeans(G1, $player)
+                    end
+                    if not Char.IsDead(G2)
+                    then
+                        if Char.IsInCar(G2, CarH)
+                        then
+                            Char.SetObjLeaveCar(G2, CarH)
+                        end
+                        Char.SetObjKillPlayerAnyMeans(G2, $player)
+                    end
                 end
             end
             if Player.IsInCar($player, CarH)
             then
-                if and
-                    not Prompt == 0
-                    Heading == 0.0
-                then
-                    if not Char.IsDead(Prompt)
-                    then
-                        Char.SetObjKillPlayerAnyMeans(Prompt, $player)
-                        Heading = 1.0
-                    end
-                end
                 Blip.Remove(BlipH)
                 BlipH = Blip.AddForCoord(1233.00, -112.00, 13.94)
                 SphereH = Sphere.Create(1233.00, -112.00, 13.94, 3.0)
