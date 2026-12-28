@@ -144,4 +144,18 @@ try {
   // Optional if source strings.fxt does not exist
 }
 
+// Wire up audio/FLASH.wav into modloader/Eventide/audio/FLASH.wav override
+const localFlashWav = join(cwd, "audio", "FLASH.wav");
+const modFlashWav = join(modDestDir, "audio", "FLASH.wav");
+try {
+  const stat = await Deno.stat(localFlashWav);
+  if (stat.isFile) {
+    await Deno.mkdir(dirname(modFlashWav), { recursive: true });
+    await Deno.copyFile(localFlashWav, modFlashWav);
+    say.done("  Copied audio/FLASH.wav into modloader/Eventide/audio");
+  }
+} catch {
+  // Optional if source audio/FLASH.wav does not exist
+}
+
 say.pass("Eventide mod installation complete");
