@@ -99,6 +99,7 @@ constexpr uint8_t EXPECTED_MOV_CX_DISPLAY[7] = {0x66, 0x8B, 0x8D, 0x0A,
 constexpr uint16_t MAX_RADAR_SPRITE_ID = 32;
 constexpr uint16_t SPRITE_BOMB = 2;
 constexpr uint16_t SPRITE_LOVE = 6;
+constexpr uint16_t SPRITE_SAVEHOUSE = 17;
 constexpr uint16_t SPRITE_SPRAY = 18;
 constexpr uint16_t SPRITE_WEAPON = 20;
 
@@ -722,6 +723,21 @@ bool __stdcall ShouldSkipBlip(uint32_t sprite, float dist, float worldX,
     const float dy = worldY - (-1105.86f);
     if (dx * dx + dy * dy <= 9.0f) {
       return true;
+    }
+  }
+  // Keep the Red Light District safehouse blip (1102 Quarterman St)
+  // short-range on the minimap while staying visible on the full map.
+  if (sprite == SPRITE_SAVEHOUSE) {
+    const float dx = worldX - 1033.04f;
+    const float dy = worldY - (-363.98f);
+    if (dx * dx + dy * dy <= 9.0f) {
+      if (*reinterpret_cast<const uint8_t *>(ADDR_MENU_ACTIVE) != 0 ||
+          *reinterpret_cast<const uint8_t *>(ADDR_USER_PAUSE) != 0 ||
+          *reinterpret_cast<const uint8_t *>(ADDR_CODE_PAUSE) != 0 ||
+          *reinterpret_cast<const float *>(ADDR_RADAR_RANGE) > 500.0f) {
+        return false;
+      }
+      return IsBeyondShortRange(dist);
     }
   }
   if (!g_showSprites[sprite]) {
