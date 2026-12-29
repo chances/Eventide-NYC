@@ -231,33 +231,33 @@ while true
                     end
                 end
 
-                // Freeroam Intake Appraisal Bay (active only when in a car and current act isn't bridge-locked)
+                // Freeroam Intake Appraisal Bay (only shows sphere when in a wanted Portland car)
                 if and
                     Player.IsInAnyCar($player)
                     $CarSalesDone >= 3
                     $BarrierIND == 0
                 then
-                    if and
-                        $CarSalesDone >= 8
-                        $BarrierCOM == 1
+                    Player.StoreCarIsInNoSave($player, PlayerCar)
+                    gosub @CheckIfIntakeWanted
+                    if Payout > 0
                     then
-                        if not IntakeSphere == 0
-                        then
-                            Sphere.Remove(IntakeSphere)
-                            IntakeSphere = 0
-                        end
-                    else
                         if IntakeSphere == 0
                         then
                             IntakeSphere = Sphere.Create(1233.00, -112.00, 13.94, 3.0)
                         end
                         if Player.LocateInCar3D($player, 1233.00, -112.00, 13.94, 3.2, 3.2, 2.5, False)
                         then
-                            Player.StoreCarIsInNoSave($player, PlayerCar)
                             gosub @CheckIntakeSale
                         else
                             IntakeMsgCool = 0
                         end
+                    else
+                        if not IntakeSphere == 0
+                        then
+                            Sphere.Remove(IntakeSphere)
+                            IntakeSphere = 0
+                        end
+                        IntakeMsgCool = 0
                     end
                 else
                     if not IntakeSphere == 0
@@ -462,7 +462,7 @@ while true
             $onmission == 0
             $OnCarSales == 0
             $BarrierCOM == 0
-            $ShoresideCars < 8191
+            $ShoresideCars < 8063
             Streaming.IsCollisionInMemory(LevelName.Suburban)
         then
             if YdSphere == 0
@@ -597,6 +597,11 @@ if Car.IsModel(PlayerCar, #ESPERANT)
 then
     Payout = 1000
     BitFlag = 1024
+end
+if Car.IsModel(PlayerCar, #BLISTA)
+then
+    Payout = 1300
+    BitFlag = 2048
 end
 
 if Payout > 0
@@ -877,7 +882,7 @@ return
 // =========================================================================
 // CHECK IF CURRENT PLAYER CAR IS WANTED BY PORTLAND CAPITAL AUTOS
 // =========================================================================
-:CheckIfWantedCar
+:CheckIfIntakeWanted
 Payout = 0
 BitFlag = 0
 
@@ -940,6 +945,10 @@ then
         then
             BitFlag = 1024
         end
+        if Car.IsModel(PlayerCar, #BLISTA)
+        then
+            BitFlag = 2048
+        end
         if BitFlag > 0
         then
             CurDay = $CarSalesListMask
@@ -955,7 +964,10 @@ then
         end
     end
 end
+return
 
+:CheckIfWantedCar
+gosub @CheckIfIntakeWanted
 if Payout > 0
 then
     Text.PrintHelp('CS_WANT')
@@ -1004,11 +1016,6 @@ if Car.IsModel(PlayerCar, #FLATBED)
 then
     Payout = 2200
     BitFlag = 64
-end
-if Car.IsModel(PlayerCar, #TRASH)
-then
-    Payout = 2400
-    BitFlag = 128
 end
 if Car.IsModel(PlayerCar, #MRWHOOP)
 then
@@ -1144,10 +1151,6 @@ then
     if Car.IsModel(PlayerCar, #FLATBED)
     then
         BitFlag = 64
-    end
-    if Car.IsModel(PlayerCar, #TRASH)
-    then
-        BitFlag = 128
     end
     if Car.IsModel(PlayerCar, #MRWHOOP)
     then

@@ -53,6 +53,7 @@ import { buildClothesPickupAssets } from "./build-clothes-pickup.ts";
 import { buildSaveCdAssets } from "./build-savecd-assets.ts";
 import { buildCedarGarageDoor } from "./build-cedar-garage-door.ts";
 import { buildWchospitalTxd } from "./build-wchospital-txd.ts";
+import { buildCarlistSigns } from "./build-carlist-signs.ts";
 
 // Bisection / filtering arguments
 const args = Deno.args;
@@ -1949,6 +1950,51 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     );
   }
 
+  const carlistScript = join(cwd, "scripts", "build-carlist-signs.ts");
+  const carlistOutputs = [
+    join(cwd, "data", "models", "gta3.img", "importexp.txd"),
+    join(cwd, "data", "models", "gta3.img", "carlist_com.txd"),
+    join(cwd, "data", "models", "gta3.img", "carlist_com.dff"),
+    join(cwd, "data", "models", "gta3.img", "carlist_ind.txd"),
+    join(cwd, "data", "models", "gta3.img", "carlist_ind.dff"),
+    join(cwd, "data", "models", "coll", "generic.col"),
+    join(cwd, "data", "maps", "generic.IDE"),
+    join(cwd, "data", "maps", "comnbtm", "comNbtm.ipl"),
+    join(cwd, "data", "maps", "industne", "INDUSTNE.IPL"),
+  ];
+  const carlistHash = await sha256(await Deno.readFile(carlistScript));
+  let carlistMissingInMaps = false;
+  try {
+    const ideTxt = await Deno.readTextFile(join(cwd, "data", "maps", "generic.IDE"));
+    const comNbtmTxt = await Deno.readTextFile(join(cwd, "data", "maps", "comnbtm", "comNbtm.ipl"));
+    const industNeTxt = await Deno.readTextFile(join(cwd, "data", "maps", "industne", "INDUSTNE.IPL"));
+    if (
+      !ideTxt.includes("carlist_com") ||
+      !ideTxt.includes("carlist_ind") ||
+      !comNbtmTxt.includes("carlist_com") ||
+      !industNeTxt.includes("carlist_ind")
+    ) {
+      carlistMissingInMaps = true;
+    }
+  } catch {
+    carlistMissingInMaps = true;
+  }
+  if (
+    forceArg ||
+    rebuiltSpeedSigns ||
+    rebuiltNorthShoreside ||
+    carlistMissingInMaps ||
+    !(await allExist(carlistOutputs)) ||
+    hashCache[carlistScript] !== carlistHash
+  ) {
+    say.heading("Generating Import/Export vehicle-list signs (Portland, Staunton & Shoreside)...");
+    const res = await buildCarlistSigns(cwd);
+    await saveHash(carlistScript, carlistHash);
+    say.pass(
+      `Generated importexp.txd (${res.importexpBytes} B), carlist_com (${res.carlistComTxdBytes}/${res.carlistComDffBytes} B) & carlist_ind (${res.carlistIndTxdBytes}/${res.carlistIndDffBytes} B)`,
+    );
+  }
+
   const antennaScript = join(cwd, "scripts", "build-chinatown-antenna.ts");
   const antennaOutputs = [
     join(cwd, "data", "models", "gta3.img", "wtok_antenna.dff"),
@@ -2779,7 +2825,18 @@ if (shouldRun(31, "pistoldriveby")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 32: Optional In-Game TestHarness ASI Plugin (--test-harness only)
+// Step 32: CarSigns ASI Plugin (dynamic red-ink strikethroughs on Import/Export signs)
+if (shouldRun(32, "carsigns")) {
+  say.heading("Step 32 (carsigns): Compiling CarSigns.asi...");
+  const asiInput = join(cwd, "plugins", "CarSigns", "CarSigns.cpp");
+  const asiOutput = join(cwd, "plugins", "CarSigns", "CarSigns.asi");
+  await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
+
+  await Deno.copyFile(asiOutput, join(modStagingDir, basename(asiOutput)));
+  say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
+}
+
+// Step 33: Optional In-Game TestHarness ASI Plugin (--test-harness only)
 if (testHarnessArg) {
   say.heading("Step 32 (testharness): Compiling TestHarness.asi...");
   const asiInput = join(cwd, "plugins", "TestHarness", "TestHarness.cpp");
