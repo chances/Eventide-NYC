@@ -3078,6 +3078,9 @@ if (shouldRun(32, "speedometer")) {
     join(stagingDir, "obj"),
     ["user32.lib"],
     [speedoMathHeader, speedoApiHeader],
+    Deno.env.get("SPEED_LIMIT_HUD")?.toLowerCase() === "true"
+      ? ["EVENTIDE_SPEED_LIMIT_HUD=1"]
+      : [],
   );
 
   await Deno.copyFile(asiOutput, join(modStagingDir, basename(asiOutput)));

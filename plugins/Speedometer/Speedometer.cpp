@@ -193,6 +193,12 @@ CSprite2d g_sprites[kSpriteCount] = {};
 bool g_texAttempted = false;
 bool g_texReady = false;
 
+// Set by SPEED_LIMIT_HUD in .env at build time. Off unless the build defines it.
+#ifndef EVENTIDE_SPEED_LIMIT_HUD
+#define EVENTIDE_SPEED_LIMIT_HUD 0
+#endif
+bool g_showSpeedLimit = EVENTIDE_SPEED_LIMIT_HUD != 0;
+
 bool g_limitAttempted = false;
 EventideGetSpeedLimitFn g_getSpeedLimit = nullptr;
 
@@ -653,7 +659,7 @@ void DrawCluster() {
   speedo::SignState signState = speedo::SignState::Hidden;
   int signSprite = -1;
   EventideSpeedLimit limit{0, 0.0f, 0};
-  if (QuerySpeedLimit(&limit)) {
+  if (g_showSpeedLimit && QuerySpeedLimit(&limit)) {
     signSprite = SignSpriteFor(limit.postedMph);
     if (signSprite >= 0) {
       signState = speedo::SpeedSign(limit.postedMph, limit.ticketMph,
