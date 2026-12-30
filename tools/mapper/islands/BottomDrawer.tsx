@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Signal } from "@preact/signals";
 import type {
   AnomalyItem,
@@ -23,8 +23,44 @@ interface BottomDrawerProps {
   onJump: (target: Vec3, label?: string) => void;
 }
 
+const HEIGHT_STORAGE_KEY = "eventide-mapper:drawer-height";
+const DEFAULT_HEIGHT = 224;
+const MIN_HEIGHT = 120;
+
+// Leaves room for the header and a usable 3D viewport
+const clampHeight = (h: number) =>
+  Math.round(
+    Math.max(
+      MIN_HEIGHT,
+      Math.min(h, (globalThis.innerHeight || 900) * 0.7),
+    ),
+  );
+
 export default function BottomDrawer(props: BottomDrawerProps) {
   const sliceCanvas = useRef<HTMLCanvasElement>(null);
+  const [height, setHeight] = useState(DEFAULT_HEIGHT);
+  const drag = useRef<{ y: number; height: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = Number(
+        globalThis.localStorage?.getItem(HEIGHT_STORAGE_KEY),
+      );
+      if (saved > 0) setHeight(clampHeight(saved));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const resize = (next: number) => {
+    const h = clampHeight(next);
+    setHeight(h);
+    try {
+      globalThis.localStorage?.setItem(HEIGHT_STORAGE_KEY, String(h));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     if (!props.open.value || props.tab.value !== "slice") return;
@@ -32,8 +68,9 @@ export default function BottomDrawer(props: BottomDrawerProps) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const w = canvas.width;
-    const h = canvas.height;
+    // Match the backing store to the laid-out size so resizing never stretches
+    const w = canvas.width = canvas.clientWidth;
+    const h = canvas.height = canvas.clientHeight;
     ctx.fillStyle = "#0e131a";
     ctx.fillRect(0, 0, w, h);
 
@@ -82,6 +119,7 @@ export default function BottomDrawer(props: BottomDrawerProps) {
     props.zSliceThickness.value,
     props.instances.value,
     props.splines.value,
+    height,
   ]);
 
   const counts = { critical: 0, warning: 0, info: 0 };
@@ -89,10 +127,40 @@ export default function BottomDrawer(props: BottomDrawerProps) {
 
   return (
     <section
-      class={`border-t border-[#27313f] panel shrink-0 flex flex-col ${
-        props.open.value ? "h-56" : "h-8"
-      }`}
+      class="relative border-t border-[#27313f] panel shrink-0 flex flex-col"
+      style={{ height: props.open.value ? `${height}px` : "2rem" }}
     >
+      {props.open.value && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize bottom panel"
+          aria-valuenow={height}
+          aria-valuemin={MIN_HEIGHT}
+          tabIndex={0}
+          title="Drag to resize. Double-click to reset."
+          class="absolute -top-1 inset-x-0 h-2 z-20 cursor-row-resize touch-none hover:bg-[#38bdf8]/40 focus-visible:bg-[#38bdf8]/60 outline-none"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = { y: e.clientY, height };
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (d) resize(d.height + d.y - e.clientY);
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+          onDblClick={() => resize(DEFAULT_HEIGHT)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+            e.preventDefault();
+            e.stopPropagation();
+            resize(height + (e.key === "ArrowUp" ? 16 : -16));
+          }}
+        />
+      )}
       <header class="h-8 px-3 flex items-center justify-between border-b border-[#27313f] bg-[#11161d]">
         <div class="flex items-center gap-1">
           {([
@@ -183,9 +251,7 @@ export default function BottomDrawer(props: BottomDrawerProps) {
               </div>
               <canvas
                 ref={sliceCanvas}
-                width={900}
-                height={145}
-                class="flex-1 h-full border border-[#27313f] rounded bg-[#0e131a]"
+                class="flex-1 min-w-0 w-0 h-full border border-[#27313f] rounded bg-[#0e131a]"
               />
             </div>
           )}

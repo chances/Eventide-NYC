@@ -4,10 +4,12 @@ import { lodCounterpartName } from "./lod.ts";
 import { parseColFile } from "./parsers/col.ts";
 import { parseDff } from "./parsers/dff.ts";
 import { parseIde } from "./parsers/ide.ts";
+import { parseIdePaths } from "./parsers/ide-path.ts";
 import { ImgArchive, openImgArchive } from "./parsers/img.ts";
 import { parseIpl, type RawIplInst } from "./parsers/ipl.ts";
 import { extractTxdTexture, listTxdTextures } from "./parsers/txd.ts";
 import type {
+  CarPathGroup,
   ColEntry,
   DffMesh,
   IdeEntry,
@@ -19,6 +21,7 @@ export interface LoadedSource {
   info: SourceInfo;
   ideById: Map<number, IdeEntry>;
   ideByName: Map<string, IdeEntry>;
+  carPathsById: Map<number, CarPathGroup>; // car path groups by object id
   rawInsts: RawIplInst[];
   instances: IplInstance[];
   colByName: Map<string, ColEntry>;
@@ -204,6 +207,7 @@ export async function loadSource(
 
   const ideById = new Map<number, IdeEntry>();
   const ideByName = new Map<string, IdeEntry>();
+  const carPathsById = new Map<number, CarPathGroup>();
   const rawInsts: RawIplInst[] = [];
   const colByName = new Map<string, ColEntry>();
   const colEntries: ColEntry[] = [];
@@ -228,6 +232,9 @@ export async function loadSource(
           ideById.set(entry.id, entry);
           ideByName.set(entry.name.toLowerCase(), entry);
         }
+        for (const group of parseIdePaths(text, rel)) {
+          carPathsById.set(group.id, group);
+        }
       } catch {
         // skip unreadable
       }
@@ -245,6 +252,9 @@ export async function loadSource(
       for (const entry of parseIde(text, rel)) {
         ideById.set(entry.id, entry);
         ideByName.set(entry.name.toLowerCase(), entry);
+      }
+      for (const group of parseIdePaths(text, rel)) {
+        carPathsById.set(group.id, group);
       }
     } catch {
       // skip unreadable
@@ -344,6 +354,7 @@ export async function loadSource(
     info,
     ideById,
     ideByName,
+    carPathsById,
     rawInsts,
     instances,
     colByName,

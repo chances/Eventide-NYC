@@ -1,4 +1,166 @@
 {
   "version": 1,
-  "items": []
+  "items": [
+    {
+      "id": "ann-1798604436514",
+      "title": "Bad UV mapping",
+      "coords": [
+        175,
+        955,
+        162
+      ],
+      "camera": {
+        "pos": [
+          -427.3082435382256,
+          809.2882497875129,
+          287.8092580081487
+        ],
+        "target": [
+          -458.8331245105288,
+          826.391118375177,
+          256.77110922993353
+        ]
+      },
+      "objectName": "LODnshorrd",
+      "category": "general",
+      "status": "open",
+      "note": "Fix the road lane markings",
+      "createdAt": "2026-12-30T04:20:36.514Z",
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:6114:3171:LODnshorrd",
+      "objectId": 3171,
+      "sourceFile": "landne/landne.ipl",
+      "changes": [],
+      "related": [
+        {
+          "instanceKey": "landne/landne.ipl:5889:2616:hill_tunnel1",
+          "objectId": 2616,
+          "objectName": "hill_tunnel1",
+          "pos": [
+            -890.190979,
+            606.10498,
+            83.547997
+          ]
+        },
+        {
+          "instanceKey": "landne/landne.ipl:6114:3171:LODnshorrd",
+          "objectId": 3171,
+          "objectName": "LODnshorrd",
+          "pos": [
+            175,
+            955,
+            162
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ann-1798601034351",
+      "title": "Bad speed sign placement",
+      "coords": [
+        -900.6046314936867,
+        569.8702570760106,
+        76.24574490474616
+      ],
+      "camera": {
+        "pos": [
+          -896.2981513861731,
+          581.411101429778,
+          79.13429981724157
+        ],
+        "target": [
+          -905.3653155130735,
+          565.7815402346073,
+          69.3761779423834
+        ]
+      },
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:18435:3195:speedsign40",
+      "objectId": 3195,
+      "sourceFile": "landne/landne.ipl",
+      "splineId": "portal-hill_tunnel1",
+      "objectName": "speedsign40",
+      "category": "general",
+      "status": "open",
+      "note": "Nudge this sign south, clip it into the neighboring streetlight, i.e. it'd appear as if the sign is hung from the light pole",
+      "createdAt": "2026-12-30T03:23:54.351Z",
+      "changes": [
+        {
+          "op": "move",
+          "objectId": 3195,
+          "objectName": "speedsign40",
+          "instanceKey": "landne/landne.ipl:18435:3195:speedsign40",
+          "sourceFile": "landne/landne.ipl",
+          "from": {
+            "pos": [
+              -901.8,
+              581,
+              78.48
+            ],
+            "rot": [
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          "to": {
+            "pos": [
+              -900.6046314936867,
+              569.8702570760106,
+              76.24574490474616
+            ],
+            "rot": [
+              0,
+              0,
+              0.9935385696308034,
+              -0.11349498075235322
+            ]
+          },
+          "headingDelta": -13.033650906315017
+        }
+      ],
+      "related": [],
+      "carPath": {
+        "objectName": "Tunl_Junc_Road03",
+        "instanceKey": "landne/landne.ipl:5740:2560:Tunl_Junc_Road03",
+        "distance": 10.7313195161667,
+        "point": [
+          -890.004028,
+          569.947998,
+          74.577698
+        ]
+      }
+    },
+    {
+      "id": "ann-1798600409594",
+      "title": "This landmass is a mess",
+      "coords": [
+        -320,
+        560,
+        120
+      ],
+      "camera": {
+        "pos": [
+          -223.91575654198328,
+          368.88389882343097,
+          210.62574568392625
+        ],
+        "target": [
+          -245.50025889598217,
+          397.4779834264706,
+          191.879319475349
+        ]
+      },
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:6080:3155:nshore_gnd03",
+      "objectId": 3155,
+      "sourceFile": "landne/landne.ipl",
+      "objectName": "nshore_gnd03",
+      "category": "general",
+      "status": "open",
+      "note": "Get rid of it and the trees on it",
+      "createdAt": "2026-12-30T03:13:29.595Z"
+    }
+  ]
 }

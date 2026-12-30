@@ -1,35 +1,95 @@
 import { useState } from "preact/hooks";
 import type { Signal } from "@preact/signals";
 import {
+  type AnnotationChange,
   type AnnotationItem,
+  type AnnotationRelated,
   HARD_COL_BODY_BYTES,
   type IplInstance,
   MAX_COL_BODY_BYTES,
-  type SplinePath,
   type Vec3,
 } from "@/lib/types.ts";
+import { type Ghost, ghostIsEdited, type ModelMatch } from "@/lib/ghosts.ts";
+import type { GizmoMode } from "./Viewport3D.tsx";
+
+export interface AnnotationForm {
+  title: string;
+  note: string;
+  category: string;
+}
 
 interface InspectorRailProps {
   sourceId: Signal<string>;
   selected: Signal<IplInstance | null>;
-  splines: Signal<SplinePath[]>;
+  selectedCount: number;
+  selectedGhostCount: number;
   annotations: Signal<AnnotationItem[]>;
   cameraLive: Signal<{ pos: Vec3; target: Vec3 }>;
-  onSelectAnnotation: (a: AnnotationItem) => void;
-  onAddAnnotation: (a: Partial<AnnotationItem>) => Promise<void>;
+  ghosts: Signal<Ghost[]>;
+  gizmo: Signal<GizmoMode>;
+  missingChanges: Signal<AnnotationChange[]>;
+  missingRelated: Signal<AnnotationRelated[]>;
+  editing: Signal<AnnotationItem | null>;
+  form: Signal<AnnotationForm>;
+  onEditAnnotation: (a: AnnotationItem) => void;
+  onSaveAnnotation: () => Promise<void>;
+  onCancelEdit: () => void;
   onToggleAnnotation: (a: AnnotationItem) => Promise<void>;
   onDeleteAnnotation: (id: string) => Promise<void>;
+  onAddGhostCopy: () => void;
+  onAddGhostModel: (m: ModelMatch) => void;
+  onMarkRemoved: () => void;
+  onResetGhost: (id: string) => void;
+  onRemoveGhost: (id: string) => void;
+  onSetGizmo: (m: GizmoMode) => void;
+}
+
+const CATEGORIES = [
+  "missing-col",
+  "missing-dff",
+  "missing-txd",
+  "inverted-normal",
+  "col-limit",
+  "general",
+];
+
+function ghostLabel(g: Ghost): string {
+  if (g.removed) return "remove";
+  if (g.kind === "added") return "add";
+  return ghostIsEdited(g) ? "moved" : "placed";
 }
 
 export default function InspectorRail(props: InspectorRailProps) {
-  const [title, setTitle] = useState("");
-  const [note, setNote] = useState("");
-  const [category, setCategory] = useState("missing-col");
-  const [splineId, setSplineId] = useState("");
+  const [modelQuery, setModelQuery] = useState("");
+  const [modelResults, setModelResults] = useState<ModelMatch[]>([]);
   const sel = props.selected.value;
+  const form = props.form.value;
+  const editing = props.editing.value;
+  const gizmo = props.gizmo.value;
+
+  const setForm = (patch: Partial<typeof form>) => {
+    props.form.value = { ...props.form.value, ...patch };
+  };
 
   const copyText = (text: string) => {
     navigator.clipboard?.writeText(text).catch(() => {});
+  };
+
+  const searchModels = async (q: string) => {
+    setModelQuery(q);
+    if (!q.trim()) {
+      setModelResults([]);
+      return;
+    }
+    try {
+      const qs = new URLSearchParams({ source: props.sourceId.value, q });
+      const res = await fetch(`/api/models?${qs.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json() as { matches: ModelMatch[] };
+      setModelResults(data.matches);
+    } catch {
+      // ignore search errors
+    }
   };
 
   const colBytes = sel?.colBodyBytes ?? 0;
@@ -40,32 +100,17 @@ export default function InspectorRail(props: InspectorRailProps) {
     ? "#d29922"
     : "#3fb950";
 
-  const submitAnnotation = async () => {
-    const coords = sel ? sel.pos : props.cameraLive.value.target;
-    await props.onAddAnnotation({
-      title: title.trim() || (sel ? `${sel.name} issue` : "Map bookmark"),
-      note: note.trim(),
-      category,
-      sourceId: props.sourceId.value,
-      instanceKey: sel?.key,
-      objectId: sel?.id,
-      objectName: sel?.name ?? "",
-      sourceFile: sel?.sourceFile,
-      splineId: splineId || undefined,
-      coords,
-      camera: props.cameraLive.value,
-      status: "open",
-    });
-    setTitle("");
-    setNote("");
-  };
+  const btn =
+    "px-2 py-1 rounded bg-[#1f2834] border border-[#394658] hover:bg-[#27313f] text-[10px] disabled:opacity-40";
+  const btnOn =
+    "px-2 py-1 rounded bg-[#38bdf8]/20 border border-[#38bdf8]/50 text-[#7dd3fc] text-[10px]";
 
   return (
     <aside class="w-72 h-full border-l border-[#27313f] panel flex flex-col cad-scroll overflow-y-auto shrink-0">
       <div class="p-3 space-y-4">
         <section class="space-y-2">
           <h2 class="text-[10px] uppercase tracking-wider text-[#6e7b8c] font-semibold">
-            Selected Object
+            Selected Object ({props.selectedCount} selected)
           </h2>
           {sel
             ? (
@@ -170,59 +215,192 @@ export default function InspectorRail(props: InspectorRailProps) {
 
         <section class="space-y-2 border-t border-[#27313f] pt-3">
           <h2 class="text-[10px] uppercase tracking-wider text-[#6e7b8c] font-semibold">
-            Annotations ({props.annotations.value.length})
+            Gestures ({props.ghosts.value.length} ghosts)
+          </h2>
+          <p class="text-[10px] text-[#6e7b8c]">
+            Ghosts are copies; placed objects stay where they are.
+          </p>
+          <div class="flex flex-wrap gap-1">
+            <button
+              type="button"
+              class={gizmo === "transform" ? btnOn : btn}
+              aria-pressed={gizmo === "transform"}
+              onClick={() =>
+                props.onSetGizmo(gizmo === "off" ? "transform" : "off")}
+            >
+              Transform (G)
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button
+              type="button"
+              class={btn}
+              disabled={!sel}
+              onClick={props.onAddGhostCopy}
+            >
+              Add copy of selected
+            </button>
+            <button
+              type="button"
+              class={btn}
+              disabled={props.selectedCount === 0 &&
+                props.selectedGhostCount === 0}
+              onClick={props.onMarkRemoved}
+            >
+              Mark selection removed
+            </button>
+          </div>
+          <div class="space-y-1">
+            <input
+              type="text"
+              placeholder="Add model by name..."
+              value={modelQuery}
+              onInput={(e) =>
+                searchModels((e.target as HTMLInputElement).value)}
+              class="w-full bg-[#0e131a] border border-[#27313f] rounded px-2 py-1 text-[11px]"
+            />
+            {modelResults.length > 0 && (
+              <ul class="max-h-32 overflow-y-auto space-y-0.5">
+                {modelResults.map((m) => (
+                  <li key={`${m.id}:${m.name}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        props.onAddGhostModel(m);
+                        setModelResults([]);
+                        setModelQuery("");
+                      }}
+                      class="w-full text-left text-[10px] mono px-1.5 py-0.5 rounded hover:bg-[#1f2834] text-[#9aa7b8]"
+                    >
+                      {m.name}{" "}
+                      <span class="text-[#6e7b8c]">
+                        #{m.id} {m.sourceFile}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {props.ghosts.value.length > 0 && (
+            <ul class="space-y-1">
+              {props.ghosts.value.map((g) => (
+                <li
+                  key={g.id}
+                  class="flex items-center justify-between gap-1 text-[10px] mono px-1.5 py-1 rounded bg-[#171e27] border border-[#27313f]"
+                >
+                  <span class="truncate">
+                    {g.objectName}{" "}
+                    <span
+                      class={g.removed
+                        ? "text-[#f85149]"
+                        : g.kind === "added"
+                        ? "text-[#3fb950]"
+                        : "text-[#7dd3fc]"}
+                    >
+                      {ghostLabel(g)}
+                    </span>
+                  </span>
+                  <span class="flex gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => props.onResetGhost(g.id)}
+                      class="text-[#9aa7b8] hover:text-[#e6edf3]"
+                    >
+                      Reset
+                    </button>
+                    {g.kind === "added" && (
+                      <button
+                        type="button"
+                        onClick={() => props.onRemoveGhost(g.id)}
+                        class="text-[#f85149] hover:underline"
+                      >
+                        Drop
+                      </button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {(props.missingChanges.value.length > 0 ||
+          props.missingRelated.value.length > 0) && (
+          <section class="space-y-1 border-t border-[#27313f] pt-3">
+            <h2 class="text-[10px] uppercase tracking-wider text-[#d29922] font-semibold">
+              Missing objects (kept in data)
+            </h2>
+            <ul class="space-y-0.5 text-[10px] mono text-[#d29922]">
+              {props.missingChanges.value.map((c, i) => (
+                <li key={`c${i}`}>
+                  {c.op} {c.objectName} #{c.objectId}
+                </li>
+              ))}
+              {props.missingRelated.value.map((r, i) => (
+                <li key={`r${i}`}>
+                  related {r.objectName} #{r.objectId}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section class="space-y-2 border-t border-[#27313f] pt-3">
+          <h2 class="text-[10px] uppercase tracking-wider text-[#6e7b8c] font-semibold">
+            {editing ? `Editing: ${editing.title}` : "New annotation"}
           </h2>
 
           <div class="space-y-1.5 bg-[#171e27] border border-[#27313f] rounded p-2">
             <input
               type="text"
-              placeholder="Bookmark title..."
-              value={title}
-              onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
+              placeholder="Annotation title..."
+              value={form.title}
+              onInput={(e) =>
+                setForm({ title: (e.target as HTMLInputElement).value })}
               class="w-full bg-[#0e131a] border border-[#27313f] rounded px-2 py-1 text-xs"
             />
             <select
-              value={category}
+              value={form.category}
               onChange={(e) =>
-                setCategory((e.target as HTMLSelectElement).value)}
+                setForm({ category: (e.target as HTMLSelectElement).value })}
               class="w-full bg-[#0e131a] border border-[#27313f] rounded px-2 py-1 text-[11px]"
             >
-              <option value="missing-col">missing-col</option>
-              <option value="missing-dff">missing-dff</option>
-              <option value="missing-txd">missing-txd</option>
-              <option value="inverted-normal">inverted-normal</option>
-              <option value="col-limit">col-limit</option>
-              <option value="general">general</option>
-            </select>
-            <select
-              value={splineId}
-              onChange={(e) =>
-                setSplineId((e.target as HTMLSelectElement).value)}
-              class="w-full bg-[#0e131a] border border-[#27313f] rounded px-2 py-1 text-[11px]"
-            >
-              <option value="">No linked spline/path</option>
-              {props.splines.value.map((sp) => (
-                <option key={sp.id} value={sp.id}>{sp.label}</option>
-              ))}
+              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
             <textarea
               rows={2}
               placeholder="Note saved to tools/mapper/annotations.json"
-              value={note}
-              onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)}
+              value={form.note}
+              onInput={(e) =>
+                setForm({ note: (e.target as HTMLTextAreaElement).value })}
               class="w-full bg-[#0e131a] border border-[#27313f] rounded px-2 py-1 text-[11px] resize-y"
             />
-            <button
-              type="button"
-              onClick={submitAnnotation}
-              class="w-full px-2 py-1 rounded bg-[#38bdf8]/20 border border-[#38bdf8]/50 text-[#7dd3fc] hover:bg-[#38bdf8]/30 text-[11px]"
-            >
-              Save Bookmark Here
-            </button>
+            <div class="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  void props.onSaveAnnotation();
+                }}
+                class="flex-1 px-2 py-1 rounded bg-[#38bdf8]/20 border border-[#38bdf8]/50 text-[#7dd3fc] hover:bg-[#38bdf8]/30 text-[11px]"
+              >
+                {editing ? "Save (overwrite)" : "Save annotation"}
+              </button>
+              {(editing || props.ghosts.value.length > 0) && (
+                <button
+                  type="button"
+                  onClick={props.onCancelEdit}
+                  class="px-2 py-1 rounded bg-[#1f2834] border border-[#394658] hover:bg-[#27313f] text-[11px]"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </div>
 
           <ul class="space-y-1.5">
             {props.annotations.value.map((ann) => {
+              const isOpen = editing?.id === ann.id;
               const isLinked = Boolean(
                 sel &&
                   ((ann.instanceKey && ann.instanceKey === sel.key) ||
@@ -230,22 +408,24 @@ export default function InspectorRail(props: InspectorRailProps) {
                       ann.objectName &&
                       ann.objectName.toLowerCase() === sel.name.toLowerCase())),
               );
-              const splineLabel = ann.splineId
-                ? (props.splines.value.find((s) => s.id === ann.splineId)
-                  ?.label ?? ann.splineId)
-                : null;
+              const changeCount = ann.changes?.length ?? 0;
               return (
                 <li
                   key={ann.id}
                   class={`p-2 rounded bg-[#171e27] border space-y-1 ${
-                    isLinked ? "border-[#38bdf8]/70" : "border-[#27313f]"
+                    isOpen
+                      ? "border-[#38bdf8]"
+                      : isLinked
+                      ? "border-[#38bdf8]/70"
+                      : "border-[#27313f]"
                   }`}
                 >
                   <div class="flex items-center justify-between gap-1">
                     <button
                       type="button"
-                      onClick={() => props.onSelectAnnotation(ann)}
+                      onClick={() => props.onEditAnnotation(ann)}
                       class="text-left font-medium text-[11px] text-[#7dd3fc] hover:underline truncate"
+                      title="Open to edit"
                     >
                       {ann.title}
                     </button>
@@ -253,7 +433,8 @@ export default function InspectorRail(props: InspectorRailProps) {
                       {ann.status}
                     </span>
                   </div>
-                  {(ann.objectName || splineLabel || ann.sourceId) && (
+                  {(ann.objectName || ann.carPath || ann.sourceId ||
+                    changeCount > 0) && (
                     <div class="flex flex-wrap gap-1 text-[9px] mono text-[#9aa7b8]">
                       {ann.objectName && (
                         <span class="px-1 rounded bg-[#0e131a] border border-[#27313f]">
@@ -263,14 +444,24 @@ export default function InspectorRail(props: InspectorRailProps) {
                             : ""}
                         </span>
                       )}
+                      {changeCount > 0 && (
+                        <span class="px-1 rounded bg-[#0e131a] border border-[#27313f]">
+                          {changeCount} change{changeCount === 1 ? "" : "s"}
+                        </span>
+                      )}
                       {ann.sourceFile && (
                         <span class="px-1 rounded bg-[#0e131a] border border-[#27313f]">
                           {ann.sourceFile}
                         </span>
                       )}
-                      {splineLabel && (
-                        <span class="px-1 rounded bg-[#38bdf8]/10 border border-[#38bdf8]/30 text-[#7dd3fc]">
-                          {splineLabel}
+                      {ann.carPath && (
+                        <span
+                          class="px-1 rounded bg-[#38bdf8]/10 border border-[#38bdf8]/30 text-[#7dd3fc]"
+                          title={`${
+                            ann.carPath.distance.toFixed(1)
+                          } m from car path`}
+                        >
+                          car path: {ann.carPath.objectName}
                         </span>
                       )}
                       {ann.sourceId && (
