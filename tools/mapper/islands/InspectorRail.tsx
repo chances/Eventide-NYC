@@ -8,6 +8,7 @@ import {
   type SplinePath,
   type Vec3,
 } from "@/lib/types.ts";
+import SignPlacement, { type SignPlacementProps } from "./SignPlacement.tsx";
 
 interface InspectorRailProps {
   sourceId: Signal<string>;
@@ -15,6 +16,7 @@ interface InspectorRailProps {
   splines: Signal<SplinePath[]>;
   annotations: Signal<AnnotationItem[]>;
   cameraLive: Signal<{ pos: Vec3; target: Vec3 }>;
+  placement: Omit<SignPlacementProps, "sourceId" | "selected">;
   onSelectAnnotation: (a: AnnotationItem) => void;
   onAddAnnotation: (a: Partial<AnnotationItem>) => Promise<void>;
   onToggleAnnotation: (a: AnnotationItem) => Promise<void>;
@@ -63,6 +65,11 @@ export default function InspectorRail(props: InspectorRailProps) {
   return (
     <aside class="w-72 h-full border-l border-[#27313f] panel flex flex-col cad-scroll overflow-y-auto shrink-0">
       <div class="p-3 space-y-4">
+        <SignPlacement
+          sourceId={props.sourceId.value}
+          selected={sel}
+          {...props.placement}
+        />
         <section class="space-y-2">
           <h2 class="text-[10px] uppercase tracking-wider text-[#6e7b8c] font-semibold">
             Selected Object

@@ -34,6 +34,7 @@
     "npm:marked-footnote@^1.4.0": "1.4.0_marked@17.0.6",
     "npm:marked-gfm-heading-id@^4.1.3": "4.1.4_marked@17.0.6",
     "npm:marked@^17.0.1": "17.0.6",
+    "npm:opentype.js@^1.3.4": "1.3.5",
     "npm:prismjs@^1.30.0": "1.30.0",
     "npm:sanitize-html@^2.17.0": "2.18.1",
     "npm:slsk-client@^2.0.2": "2.0.2"
@@ -226,6 +227,11 @@
       "integrity": "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==",
       "bin": true
     },
+    "opentype.js@1.3.5": {
+      "integrity": "sha512-thKDiELidAApOvXlncrpwDZKJCa9fXLEKM4+FoEWI+qTLDeNb+h7EkN+8a7KQODsB1GZ+Exz9KknkoPrEdXZDw==",
+      "deprecated": true,
+      "bin": true
+    },
     "parse-srcset@1.0.2": {
       "integrity": "sha512-/2qh0lav6CmI15FzA3i/2Bzk2zCgQhGMkvhOhKNcBVQ1ldgpbfiNTVslmooUmWJcADi1f1kIeynbDRVzNlfR6Q=="
     },
@@ -366,7 +372,8 @@
       "jsr:@std/fs@^1.0.23",
       "jsr:@std/path@^1.1.6",
       "jsr:@valibot/valibot@^1.5.0",
-      "npm:change-case@^5.4.4"
+      "npm:change-case@^5.4.4",
+      "npm:opentype.js@^1.3.4"
     ]
   }
 }

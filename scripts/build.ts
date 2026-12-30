@@ -30,6 +30,7 @@ import { buildReinhardtSkin } from "./build-reinhardt-skin.ts";
 import { buildMarieSkin } from "./build-marie-skin.ts";
 import { buildPreacherSkins } from "./build-preacher-skins.ts";
 import { buildSpeedSigns } from "./build-speed-signs.ts";
+import { buildSigns } from "./build-signs.ts";
 import { buildSpeedometerTxd } from "./build-speedometer-txd.ts";
 import { buildCharredChinatown } from "./build-charred-chinatown.ts";
 import { buildIndustColFixes } from "./build-indust-col-fixes.ts";
@@ -1737,7 +1738,6 @@ if (shouldRun(16, "fleeonshot")) {
 if (shouldRun(17, "map") || shouldRun(19, "models")) {
   const speedSignsScript = join(cwd, "scripts", "build-speed-signs.ts");
   const speedSignOutputs = [
-    join(cwd, "data", "models", "gta3.img", "speedsigns.txd"),
     join(cwd, "data", "models", "gta3.img", "speedsign25.dff"),
     join(cwd, "data", "models", "gta3.img", "speedsign35.dff"),
     join(cwd, "data", "models", "gta3.img", "speedsign40.dff"),
@@ -1975,6 +1975,12 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
       `Generated ${res.tiles} DFFs (${res.totalTris} tris, ${res.totalColFaces} COL faces) & patched ${res.patchedChunks} LANDne.col chunks (removedWalls=${res.removedWalls}, restoredFaces=${res.restoredFaces})`,
     );
   }
+
+  // Sign textures and models from src/signs/signs.json. Runs after the North
+  // Shoreside guide sign models and writes only the files whose bytes change.
+  say.heading("Building MUTCD sign textures & models (signs)...");
+  const signRes = await buildSigns(cwd);
+  say.pass(`Sign files changed: ${signRes.changed.length}`);
 
   const wcHospitalTxdScript = join(cwd, "scripts", "build-wchospital-txd.ts");
   const wcHospitalTxdOutputs = [

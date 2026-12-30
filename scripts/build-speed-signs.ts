@@ -2,7 +2,7 @@
  * build-speed-signs.ts
  *
  * Generates custom physical 35 MPH & 55 MPH speed limit road sign assets:
- *  - data/models/gta3.img/speedsigns.txd  (speed25/35/40/50/55/70_64, signmetal)
+ *  (speedsigns.txd is written by scripts/build-signs.ts)
  *  - data/models/gta3.img/speedsign35.dff (ID 1271)
  *  - data/models/gta3.img/speedsign55.dff (ID 1272)
  *  - data/models/gta3.img/speedsign25.dff (ID 3194)
@@ -16,52 +16,18 @@
 
 import { dirname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
-import { buildRw33Txd } from "./build-menu-txd.ts";
+import {
+  addBox,
+  buildMaterialChunk,
+  concat,
+  f32s,
+  type MeshBuilder,
+  rwChunk,
+  u32,
+} from "./signs/dff.ts";
 
-const RW_VER = 0x0800ffff;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-
-function u32(val: number): Uint8Array {
-  const b = new Uint8Array(4);
-  new DataView(b.buffer).setUint32(0, val >>> 0, true);
-  return b;
-}
-
-function f32s(vals: number[]): Uint8Array {
-  const b = new Uint8Array(vals.length * 4);
-  const dv = new DataView(b.buffer);
-  for (let i = 0; i < vals.length; i++) dv.setFloat32(i * 4, vals[i], true);
-  return b;
-}
-
-function concat(parts: Uint8Array[]): Uint8Array {
-  const total = parts.reduce((acc, p) => acc + p.length, 0);
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const p of parts) {
-    out.set(p, off);
-    off += p.length;
-  }
-  return out;
-}
-
-function rwChunk(type: number, payload: Uint8Array, ver = RW_VER): Uint8Array {
-  const hdr = new Uint8Array(12);
-  const dv = new DataView(hdr.buffer);
-  dv.setUint32(0, type >>> 0, true);
-  dv.setUint32(4, payload.length >>> 0, true);
-  dv.setUint32(8, ver >>> 0, true);
-  return concat([hdr, payload]);
-}
-
-function rwString(str: string): Uint8Array {
-  const raw = enc.encode(str);
-  const paddedLen = Math.max(4, Math.ceil((raw.length + 1) / 4) * 4);
-  const buf = new Uint8Array(paddedLen);
-  buf.set(raw);
-  return rwChunk(0x02, buf);
-}
 
 // ============================================================================
 // Procedural Sign Textures (speed35_64, speed55_64, signmetal)
@@ -313,10 +279,12 @@ export function generateSpeedLimitSignRgba(digits: string): Uint8Array {
   drawBitmapDigits(rgba, W, H, digits, 64, 68, 5, 5, 10, 18, 20, 20);
 
   // Two subtle mounting bolts (top/bottom center margin)
-  for (const [bx, by] of [
-    [64, 11],
-    [64, 116],
-  ]) {
+  for (
+    const [bx, by] of [
+      [64, 11],
+      [64, 116],
+    ]
+  ) {
     for (let yy = by - 2; yy <= by + 2; yy++) {
       for (let xx = bx - 2; xx <= bx + 2; xx++) {
         if (Math.hypot(xx - bx, yy - by) <= 2.1) {
@@ -332,7 +300,7 @@ export function generateSpeedLimitSignRgba(digits: string): Uint8Array {
   return rgba;
 }
 
-function generateSignMetalRgba(): Uint8Array {
+export function generateSignMetalRgba(): Uint8Array {
   const W = 64;
   const H = 64;
   const rgba = new Uint8Array(W * H * 4);
@@ -353,165 +321,6 @@ function generateSignMetalRgba(): Uint8Array {
 // ============================================================================
 // RenderWare DFF Builder (matches stock bussign1 / noparkingsign1 dimensions)
 // ============================================================================
-interface MeshBuilder {
-  verts: [number, number, number][];
-  uvs: [number, number][];
-  prelit: number[];
-  tris: { a: number; b: number; c: number; mat: number }[];
-}
-
-function addQuad(
-  m: MeshBuilder,
-  p0: [number, number, number],
-  p1: [number, number, number],
-  p2: [number, number, number],
-  p3: [number, number, number],
-  uv0: [number, number],
-  uv1: [number, number],
-  uv2: [number, number],
-  uv3: [number, number],
-  mat: number,
-  color: number,
-) {
-  const base = m.verts.length;
-  m.verts.push(p0, p1, p2, p3);
-  m.uvs.push(uv0, uv1, uv2, uv3);
-  m.prelit.push(color, color, color, color);
-  // Winding (p0 -> p1 -> p2) produces outward normal (p1 - p0) x (p2 - p0)
-  m.tris.push({ a: base + 0, b: base + 1, c: base + 2, mat });
-  m.tris.push({ a: base + 0, b: base + 2, c: base + 3, mat });
-}
-
-function addBox(
-  m: MeshBuilder,
-  x0: number,
-  y0: number,
-  z0: number,
-  x1: number,
-  y1: number,
-  z1: number,
-  frontMat: number,
-  otherMat: number,
-  frontColor: number,
-  otherColor: number,
-) {
-  // -Y face (front)
-  addQuad(
-    m,
-    [x0, y0, z0],
-    [x1, y0, z0],
-    [x1, y0, z1],
-    [x0, y0, z1],
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
-    frontMat,
-    frontColor,
-  );
-  // +Y face (back)
-  addQuad(
-    m,
-    [x1, y1, z0],
-    [x0, y1, z0],
-    [x0, y1, z1],
-    [x1, y1, z1],
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
-    otherMat,
-    otherColor,
-  );
-  // -X face (left)
-  addQuad(
-    m,
-    [x0, y1, z0],
-    [x0, y0, z0],
-    [x0, y0, z1],
-    [x0, y1, z1],
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
-    otherMat,
-    otherColor,
-  );
-  // +X face (right)
-  addQuad(
-    m,
-    [x1, y0, z0],
-    [x1, y1, z0],
-    [x1, y1, z1],
-    [x1, y0, z1],
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
-    otherMat,
-    otherColor,
-  );
-  // +Z face (top)
-  addQuad(
-    m,
-    [x0, y0, z1],
-    [x1, y0, z1],
-    [x1, y1, z1],
-    [x0, y1, z1],
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
-    otherMat,
-    otherColor,
-  );
-  // -Z face (bottom)
-  addQuad(
-    m,
-    [x0, y1, z0],
-    [x1, y1, z0],
-    [x1, y0, z0],
-    [x0, y0, z0],
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
-    otherMat,
-    otherColor,
-  );
-}
-
-function buildMaterialChunk(texName: string): Uint8Array {
-  const matStruct = new Uint8Array(28);
-  const mdv = new DataView(matStruct.buffer);
-  mdv.setUint32(0, 0, true); // flags
-  mdv.setUint32(4, 0xffffffff, true); // color RGBA
-  mdv.setUint32(8, 0, true); // unused
-  mdv.setUint32(12, 1, true); // isTextured
-  mdv.setFloat32(16, 1.0, true); // ambient
-  mdv.setFloat32(20, 0.05, true); // specular
-  mdv.setFloat32(24, 1.0, true); // diffuse
-
-  const texStruct = u32(0x1102); // filter=LINEAR, uAddressing=WRAP, vAddressing=WRAP
-  const texChunk = rwChunk(
-    0x06,
-    concat([
-      rwChunk(0x01, texStruct),
-      rwString(texName),
-      rwString(""),
-      rwChunk(0x03, new Uint8Array(0)),
-    ]),
-  );
-
-  return rwChunk(
-    0x07,
-    concat([
-      rwChunk(0x01, matStruct),
-      texChunk,
-      rwChunk(0x03, new Uint8Array(0)),
-    ]),
-  );
-}
 
 function buildSpeedSignDff(
   frameName: string,
@@ -552,8 +361,8 @@ function buildSpeedSignDff(
   // Geometry Struct (0x01) matching RW 3.2/3.3 flags = 0x1002C
   const nVert = m.verts.length;
   const nTri = m.tris.length;
-  const geomStructSize =
-    28 + nVert * 4 + nVert * 8 + nTri * 8 + 16 + 8 + nVert * 12;
+  const geomStructSize = 28 + nVert * 4 + nVert * 8 + nTri * 8 + 16 + 8 +
+    nVert * 12;
   const geomStruct = new Uint8Array(geomStructSize);
   const gdv = new DataView(geomStruct.buffer);
   gdv.setUint32(0, 0x0001002c, true);
@@ -625,10 +434,12 @@ function buildSpeedSignDff(
   bdv.setUint32(4, 2, true); // numSplits
   bdv.setUint32(8, mat0Indices.length + mat1Indices.length, true);
   let bo = 12;
-  for (const [matIdx, indices] of [
-    [0, mat0Indices],
-    [1, mat1Indices],
-  ] as const) {
+  for (
+    const [matIdx, indices] of [
+      [0, mat0Indices],
+      [1, mat1Indices],
+    ] as const
+  ) {
     bdv.setUint32(bo, indices.length, true);
     bdv.setUint32(bo + 4, matIdx, true);
     bo += 8;
@@ -687,7 +498,10 @@ function buildSpeedSignDff(
 // ============================================================================
 // COL v1 Entry Builder (matches bussign1 / noparkingsign1 in generic.col)
 // ============================================================================
-function buildSignColEntry(modelName: string, modelId: number): Uint8Array {
+export function buildSignColEntry(
+  modelName: string,
+  modelId: number,
+): Uint8Array {
   const nSpheres = 2;
   const nBoxes = 1;
   const bodySize = 24 + 40 + 4 + nSpheres * 20 + 4 + 4 + nBoxes * 28 + 4 + 4;
@@ -715,10 +529,12 @@ function buildSignColEntry(modelName: string, modelId: number): Uint8Array {
   dv.setUint32(q, nSpheres, true);
   q += 4;
   // Spheres: radius(f32), center(3f), surface(u8, u8, u8, u8)
-  for (const [r, cx, cy, cz, surf] of [
-    [0.2, 0.0, 0.0, -1.18, 12],
-    [0.24, 0.0, 0.0, 1.04, 12],
-  ]) {
+  for (
+    const [r, cx, cy, cz, surf] of [
+      [0.2, 0.0, 0.0, -1.18, 12],
+      [0.24, 0.0, 0.0, 1.04, 12],
+    ]
+  ) {
     dv.setFloat32(q, r, true);
     dv.setFloat32(q + 4, cx, true);
     dv.setFloat32(q + 8, cy, true);
@@ -743,7 +559,67 @@ function buildSignColEntry(modelName: string, modelId: number): Uint8Array {
   return out;
 }
 
-function mergeIntoGenericCol(
+/**
+ * COL v1 entry for a new sign: two thin boxes and no spheres. The plate box
+ * spans x in [-w/2, w/2], y in [-0.05, -0.01] (the plate sits at y = -0.03) and
+ * z in [0, h]. The post box is 5 cm square, from the post foot (-postHeightM)
+ * up to the plate top. Same layout as buildSignColEntry.
+ */
+export function buildPlateColEntry(
+  modelName: string,
+  modelId: number,
+  plate: { widthM: number; heightM: number; postHeightM: number },
+): Uint8Array {
+  const w = plate.widthM;
+  const h = plate.heightM;
+  const postH = plate.postHeightM;
+  const boxes: number[][] = [
+    [-w / 2, -0.05, 0, w / 2, -0.01, h], // plate
+    [-0.025, -0.025, -postH, 0.025, 0.03, h], // post
+  ];
+  const nSpheres = 0;
+  const nBoxes = boxes.length;
+  const bodySize = 24 + 40 + 4 + nSpheres * 20 + 4 + 4 + nBoxes * 28 + 4 + 4;
+  const out = new Uint8Array(8 + bodySize);
+  const dv = new DataView(out.buffer);
+
+  out.set(enc.encode("COLL"), 0);
+  dv.setUint32(4, bodySize, true);
+  out.set(enc.encode(modelName).subarray(0, 22), 8);
+  dv.setUint16(30, modelId, true);
+
+  // TBounds over all boxes: radius, centre(3f), min(3f), max(3f)
+  const lo = [0, 1, 2].map((k) => Math.min(...boxes.map((b) => b[k])));
+  const hi = [3, 4, 5].map((k) => Math.max(...boxes.map((b) => b[k])));
+  const centre = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2);
+  const radius = Math.hypot(
+    ...[0, 1, 2].map((k) => (hi[k] - lo[k]) / 2),
+  );
+  dv.setFloat32(32, radius, true);
+  [...centre, ...lo, ...hi].forEach((v, i) =>
+    dv.setFloat32(36 + i * 4, v, true)
+  );
+
+  let q = 72;
+  dv.setUint32(q, nSpheres, true);
+  q += 4;
+  dv.setUint32(q, 0, true); // unknown
+  dv.setUint32(q + 4, nBoxes, true);
+  q += 8;
+
+  // Box: min(3f), max(3f), surface
+  for (const b of boxes) {
+    b.forEach((v, i) => dv.setFloat32(q + i * 4, v, true));
+    out[q + 24] = 12;
+    q += 28;
+  }
+
+  dv.setUint32(q, 0, true); // nVerts
+  dv.setUint32(q + 4, 0, true); // nFaces
+  return out;
+}
+
+export function mergeIntoGenericCol(
   existingBytes: Uint8Array,
   entriesToReplace: Map<string, Uint8Array>,
 ): Uint8Array {
@@ -829,7 +705,7 @@ function readGta3Dir(repoDir: string): string {
   return m[1].trim().replace(/^["']|["']$/g, "");
 }
 
-function patchSectionLines(
+export function patchSectionLines(
   text: string,
   sectionName: string,
   linesToEnsure: string[],
@@ -869,7 +745,7 @@ export async function buildSpeedSigns(repoDir: string): Promise<void> {
   await ensureDir(modelsImgDir);
   await ensureDir(modelsCollDir);
 
-  // 1. speedsigns.txd (RenderWare 3.3, 32-bit opaque BGRA)
+  // The speedsigns.txd texture dictionary is written by scripts/build-signs.ts.
   const signSpecs = [
     { id: 1271, mph: "35", model: "speedsign35", tex: "speed35_64" },
     { id: 1272, mph: "55", model: "speedsign55", tex: "speed55_64" },
@@ -878,24 +754,6 @@ export async function buildSpeedSigns(repoDir: string): Promise<void> {
     { id: 3196, mph: "50", model: "speedsign50", tex: "speed50_64" },
     { id: 3197, mph: "65", model: "speedsign70", tex: "speed70_64" },
   ] as const;
-
-  const txdBytes = buildRw33Txd([
-    ...signSpecs.map((s) => ({
-      name: s.tex,
-      width: 128,
-      height: 128,
-      rgba: generateSpeedLimitSignRgba(s.mph),
-      opaque: true,
-    })),
-    {
-      name: "signmetal",
-      width: 64,
-      height: 64,
-      rgba: generateSignMetalRgba(),
-      opaque: true,
-    },
-  ]);
-  await Deno.writeFile(join(modelsImgDir, "speedsigns.txd"), txdBytes);
 
   // 2. speedsign*.dff
   for (const s of signSpecs) {
@@ -960,7 +818,9 @@ export async function buildSpeedSigns(repoDir: string): Promise<void> {
       (ln) => {
         const parts = ln.split(",").map((s) => s.trim());
         if (parts.length < 5) return ln.trim();
-        return `${parts[0]}|${Number(parts[2]).toFixed(1)}|${Number(parts[3]).toFixed(1)}`;
+        return `${parts[0]}|${Number(parts[2]).toFixed(1)}|${
+          Number(parts[3]).toFixed(1)
+        }`;
       },
       (ln) => {
         const id = ln.split(",")[0]?.trim();

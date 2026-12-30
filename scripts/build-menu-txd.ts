@@ -352,11 +352,90 @@ export interface TxdTextureInput {
   height: number;
   rgba: Uint8Array;
   opaque?: boolean;
+  /** Writes box-filtered mip levels down to 1x1 (raster format 0x8500). */
+  mipmaps?: boolean;
+}
+
+interface RgbaLevel {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
+/**
+ * Box-filters RGBA down to 1x1. Each 2x2 block averages color weighted by
+ * alpha, so transparent texels do not darken the edges of cutouts. Odd
+ * trailing rows and columns are dropped; a 1-texel axis is kept at 1.
+ */
+function boxMipChain(width: number, height: number, rgba: Uint8Array): RgbaLevel[] {
+  const levels: RgbaLevel[] = [{ width, height, rgba }];
+  let cur = levels[0];
+  while (cur.width > 1 || cur.height > 1) {
+    const w = Math.max(1, cur.width >> 1);
+    const h = Math.max(1, cur.height >> 1);
+    const spanX = cur.width > 1 ? 2 : 1;
+    const spanY = cur.height > 1 ? 2 : 1;
+    const out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let a = 0;
+        for (let dy = 0; dy < spanY; dy++) {
+          for (let dx = 0; dx < spanX; dx++) {
+            const i = ((y * spanY + dy) * cur.width + (x * spanX + dx)) * 4;
+            const alpha = cur.rgba[i + 3];
+            r += cur.rgba[i] * alpha;
+            g += cur.rgba[i + 1] * alpha;
+            b += cur.rgba[i + 2] * alpha;
+            a += alpha;
+          }
+        }
+        const o = (y * w + x) * 4;
+        if (a > 0) {
+          out[o] = Math.round(r / a);
+          out[o + 1] = Math.round(g / a);
+          out[o + 2] = Math.round(b / a);
+        }
+        out[o + 3] = Math.round(a / (spanX * spanY));
+      }
+    }
+    cur = { width: w, height: h, rgba: out };
+    levels.push(cur);
+  }
+  return levels;
+}
+
+/** Writes RGBA pixels into a BGRA raster at `at`, honouring the opaque flag. */
+function writeBgra(
+  dst: Uint8Array,
+  at: number,
+  rgba: Uint8Array,
+  pixelCount: number,
+  opaque: boolean | undefined,
+) {
+  for (let i = 0; i < pixelCount; i++) {
+    const src = i * 4;
+    const d = at + src;
+    dst[d + 0] = rgba[src + 2]; // B
+    dst[d + 1] = rgba[src + 1]; // G
+    dst[d + 2] = rgba[src + 0]; // R
+    dst[d + 3] = opaque ? 255 : rgba[src + 3]; // A
+  }
 }
 
 function buildRwTextureNative(tex: TxdTextureInput): Uint8Array {
-  const pixelBytes = tex.width * tex.height * 4;
-  const structPayload = new Uint8Array(88 + 4 + pixelBytes);
+  let levels: RgbaLevel[];
+  if (tex.mipmaps) {
+    const base = new Uint8Array(tex.rgba);
+    if (tex.opaque) for (let i = 3; i < base.length; i += 4) base[i] = 255;
+    levels = boxMipChain(tex.width, tex.height, base);
+  } else {
+    levels = [{ width: tex.width, height: tex.height, rgba: tex.rgba }];
+  }
+  const dataBytes = levels.reduce((sum, l) => sum + 4 + l.width * l.height * 4, 0);
+  const structPayload = new Uint8Array(88 + dataBytes);
   const sdv = new DataView(structPayload.buffer);
 
   // RwTextureNative D3D8 raster struct (matches GTA III PC menu.txd / splash.txd)
@@ -364,24 +443,22 @@ function buildRwTextureNative(tex: TxdTextureInput): Uint8Array {
   sdv.setUint32(4, 0x1102, true); // filter=LINEAR, uAddressing=WRAP, vAddressing=WRAP
   writeFixedCString(structPayload, 8, tex.name);
   writeFixedCString(structPayload, 40, ""); // maskName empty -> uses RGBA alpha
-  sdv.setUint32(72, 0x0500, true); // RASTER_8888
+  sdv.setUint32(72, tex.mipmaps ? 0x8500 : 0x0500, true); // RASTER_8888 (| MIPMAP)
   sdv.setUint32(76, tex.opaque ? 0 : 1, true); // hasAlpha
   sdv.setUint16(80, tex.width, true);
   sdv.setUint16(82, tex.height, true);
   structPayload[84] = 32; // bpp
-  structPayload[85] = 1; // mipmapCount
+  structPayload[85] = levels.length; // mipmapCount
   structPayload[86] = 4; // rasterType = TEXTURE
   structPayload[87] = 0; // compression = none (D3DFMT_A8R8G8B8)
-  sdv.setUint32(88, pixelBytes, true);
 
-  // Convert RGBA -> BGRA
-  for (let i = 0; i < tex.width * tex.height; i++) {
-    const src = i * 4;
-    const dst = 92 + src;
-    structPayload[dst + 0] = tex.rgba[src + 2]; // B
-    structPayload[dst + 1] = tex.rgba[src + 1]; // G
-    structPayload[dst + 2] = tex.rgba[src + 0]; // R
-    structPayload[dst + 3] = tex.opaque ? 255 : tex.rgba[src + 3]; // A
+  // Each level is a u32 byte count followed by its BGRA pixels.
+  let off = 88;
+  for (const level of levels) {
+    const count = level.width * level.height;
+    sdv.setUint32(off, count * 4, true);
+    writeBgra(structPayload, off + 4, level.rgba, count, tex.opaque);
+    off += 4 + count * 4;
   }
 
   const texStructChunk = rwChunk(0x01, structPayload);

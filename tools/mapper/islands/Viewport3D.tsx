@@ -14,6 +14,8 @@ import {
   type MaterialInput,
   mergeMaterials,
 } from "@/lib/merge.ts";
+import { type GroundProbe, groundZFromTriangles } from "@/lib/placement.ts";
+import { boxEdges, iplToWorldQuat, placeVerts } from "@/lib/rotation.ts";
 
 export interface LayerFlags {
   showDff: boolean;
@@ -47,6 +49,10 @@ export interface Viewport3DProps {
   cameraGoal: Signal<CameraGoal>;
   cameraLive: Signal<{ pos: Vec3; target: Vec3 }>;
   rendererBackend: Signal<string>;
+  /** Names (lowercase) of sign models; a selected sign gets a facing arrow. */
+  signNames: Signal<ReadonlySet<string>>;
+  /** Set by the viewport on mount: ground Z under a world (x, y) from COL. */
+  groundProbe: { current: GroundProbe | null };
 }
 
 const MAX_AUTO_LOAD_MODELS = 64;
@@ -194,6 +200,7 @@ export default function Viewport3D(props: Viewport3DProps) {
         splines: new THREE.Group(),
         lodLinks: new THREE.Group(),
         annotations: new THREE.Group(),
+        facing: new THREE.Group(),
       };
       Object.values(groups).forEach((g) => scene.add(g));
 
@@ -686,9 +693,56 @@ export default function Viewport3D(props: Viewport3DProps) {
       const dummyObj = new THREE.Object3D();
       const tmpColor = new THREE.Color();
 
+      // Arrow from the selected sign along the direction its face points
+      const rebuildFacing = () => {
+        clearGroup(groups.facing);
+        const selKey = props.selectedKey.value;
+        const sel = selKey
+          ? props.instances.value.find((i) => i.key === selKey)
+          : undefined;
+        if (!sel || !props.signNames.value.has(sel.name.toLowerCase())) return;
+        const wq = iplToWorldQuat(sel.rot);
+        const q = new THREE.Quaternion(wq[0], wq[1], wq[2], wq[3]);
+        const dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
+        const origin = new THREE.Vector3(
+          sel.pos[0],
+          sel.pos[1],
+          sel.pos[2] + 1.5,
+        );
+        groups.facing.add(
+          new THREE.ArrowHelper(dir, origin, 4, 0xfacc15, 1, 0.6),
+        );
+      };
+
+      // Highest COL surface under (x, y), from the COL meshes now loaded
+      const groundZAt: GroundProbe = (x, y) => {
+        let best: number | null = null;
+        for (const child of groups.col.children) {
+          const mesh = child as unknown as {
+            geometry?: {
+              getAttribute(
+                name: string,
+              ): { array: ArrayLike<number> } | undefined;
+            };
+            position: { x: number; y: number; z: number };
+          };
+          const attr = mesh.geometry?.getAttribute("position");
+          if (!attr) continue;
+          const z = groundZFromTriangles(
+            attr.array,
+            [mesh.position.x, mesh.position.y, mesh.position.z],
+            x,
+            y,
+          );
+          if (z !== null && (best === null || z > best)) best = z;
+        }
+        return best;
+      };
+
       const rebuildMarkersAndLinks = () => {
         clearGroup(groups.markers);
         clearGroup(groups.lodLinks);
+        rebuildFacing();
         const list = props.instances.value;
         const l = props.layers.value;
         const selKey = props.selectedKey.value;
@@ -833,11 +887,12 @@ export default function Viewport3D(props: Viewport3DProps) {
                 new THREE.MeshBasicMaterial(),
               );
               mesh.position.set(inst.pos[0], inst.pos[1], inst.pos[2]);
+              const lodWorldQ = iplToWorldQuat(inst.rot);
               mesh.quaternion.set(
-                inst.rot[0],
-                inst.rot[1],
-                inst.rot[2],
-                inst.rot[3],
+                lodWorldQ[0],
+                lodWorldQ[1],
+                lodWorldQ[2],
+                lodWorldQ[3],
               );
               mesh.scale.set(inst.scale[0], inst.scale[1], inst.scale[2]);
               mesh.frustumCulled = true;
@@ -926,12 +981,8 @@ export default function Viewport3D(props: Viewport3DProps) {
             if (!dff || disposed) continue;
             const mesh = new THREE.Mesh(dff.geo, new THREE.MeshBasicMaterial());
             mesh.position.set(inst.pos[0], inst.pos[1], inst.pos[2]);
-            mesh.quaternion.set(
-              inst.rot[0],
-              inst.rot[1],
-              inst.rot[2],
-              inst.rot[3],
-            );
+            const worldQ = iplToWorldQuat(inst.rot);
+            mesh.quaternion.set(worldQ[0], worldQ[1], worldQ[2], worldQ[3]);
             mesh.scale.set(inst.scale[0], inst.scale[1], inst.scale[2]);
             mesh.frustumCulled = true;
             mesh.userData = {
@@ -967,6 +1018,10 @@ export default function Viewport3D(props: Viewport3DProps) {
               if (disposed) return;
               const nf = data.faces.length / 4;
               if (nf > 0) {
+                // Vertices are placed in world space (IPL rotation, then position),
+                // so the mesh needs no transform of its own and the ground probe
+                // reads the true height of rotated COL.
+                const wv = placeVerts(data.verts, inst.pos, inst.rot);
                 const posArr: number[] = [];
                 const colArr: number[] = [];
                 for (let fi = 0; fi < nf; fi++) {
@@ -974,19 +1029,19 @@ export default function Viewport3D(props: Viewport3DProps) {
                   const b = data.faces[fi * 4 + 1];
                   const c = data.faces[fi * 4 + 2];
                   if (
-                    a * 3 + 2 >= data.verts.length ||
-                    b * 3 + 2 >= data.verts.length ||
-                    c * 3 + 2 >= data.verts.length
+                    a * 3 + 2 >= wv.length ||
+                    b * 3 + 2 >= wv.length ||
+                    c * 3 + 2 >= wv.length
                   ) continue;
-                  const ax = data.verts[a * 3],
-                    ay = data.verts[a * 3 + 1],
-                    az = data.verts[a * 3 + 2];
-                  const bx = data.verts[b * 3],
-                    by = data.verts[b * 3 + 1],
-                    bz = data.verts[b * 3 + 2];
-                  const cx = data.verts[c * 3],
-                    cy = data.verts[c * 3 + 1],
-                    cz = data.verts[c * 3 + 2];
+                  const ax = wv[a * 3],
+                    ay = wv[a * 3 + 1],
+                    az = wv[a * 3 + 2];
+                  const bx = wv[b * 3],
+                    by = wv[b * 3 + 1],
+                    bz = wv[b * 3 + 2];
+                  const cx = wv[c * 3],
+                    cy = wv[c * 3 + 1],
+                    cz = wv[c * 3 + 2];
                   posArr.push(ax, ay, az, bx, by, bz, cx, cy, cz);
 
                   const ux = bx - ax, uy = by - ay, uz = bz - az;
@@ -1027,7 +1082,6 @@ export default function Viewport3D(props: Viewport3DProps) {
                   depthWrite: false,
                 });
                 const colMesh = new THREE.Mesh(colGeo, colMat);
-                colMesh.position.set(inst.pos[0], inst.pos[1], inst.pos[2]);
                 colMesh.frustumCulled = true;
                 groups.col.add(colMesh);
               }
@@ -1035,87 +1089,22 @@ export default function Viewport3D(props: Viewport3DProps) {
               if (data.boxes.length > 0) {
                 const segVerts: number[] = [];
                 for (const box of data.boxes) {
-                  const x0 = inst.pos[0] + box.min[0];
-                  const y0 = inst.pos[1] + box.min[1];
-                  const z0 = inst.pos[2] + box.min[2];
-                  const x1 = inst.pos[0] + box.max[0];
-                  const y1 = inst.pos[1] + box.max[1];
-                  const z1 = inst.pos[2] + box.max[2];
-                  if (x1 <= x0 || y1 <= y0 || z1 <= z0) continue;
-                  segVerts.push(
-                    x0,
-                    y0,
-                    z0,
-                    x1,
-                    y0,
-                    z0,
-                    x1,
-                    y0,
-                    z0,
-                    x1,
-                    y1,
-                    z0,
-                    x1,
-                    y1,
-                    z0,
-                    x0,
-                    y1,
-                    z0,
-                    x0,
-                    y1,
-                    z0,
-                    x0,
-                    y0,
-                    z0,
-                    x0,
-                    y0,
-                    z1,
-                    x1,
-                    y0,
-                    z1,
-                    x1,
-                    y0,
-                    z1,
-                    x1,
-                    y1,
-                    z1,
-                    x1,
-                    y1,
-                    z1,
-                    x0,
-                    y1,
-                    z1,
-                    x0,
-                    y1,
-                    z1,
-                    x0,
-                    y0,
-                    z1,
-                    x0,
-                    y0,
-                    z0,
-                    x0,
-                    y0,
-                    z1,
-                    x1,
-                    y0,
-                    z0,
-                    x1,
-                    y0,
-                    z1,
-                    x1,
-                    y1,
-                    z0,
-                    x1,
-                    y1,
-                    z1,
-                    x0,
-                    y1,
-                    z0,
-                    x0,
-                    y1,
-                    z1,
-                  );
+                  if (
+                    box.max[0] <= box.min[0] ||
+                    box.max[1] <= box.min[1] ||
+                    box.max[2] <= box.min[2]
+                  ) continue;
+                  // The box turns with its instance, so its edges are placed per corner.
+                  for (
+                    const [p, q] of boxEdges(
+                      box.min,
+                      box.max,
+                      inst.pos,
+                      inst.rot,
+                    )
+                  ) {
+                    segVerts.push(p[0], p[1], p[2], q[0], q[1], q[2]);
+                  }
                 }
                 if (segVerts.length > 0) {
                   const edgeGeo = new THREE.BufferGeometry();
@@ -1187,6 +1176,7 @@ export default function Viewport3D(props: Viewport3DProps) {
         }
       };
 
+      props.groundProbe.current = groundZAt;
       sceneRef.current = {
         camera,
         controls,
@@ -1444,6 +1434,7 @@ export default function Viewport3D(props: Viewport3DProps) {
     props.zSliceEnabled.value,
     props.zSliceValue.value,
     props.zSliceThickness.value,
+    props.signNames.value,
   ]);
 
   // React to splines/annotations changes

@@ -12,6 +12,17 @@ import {
   type Vec3,
   type WorldPayload,
 } from "@/lib/types.ts";
+import {
+  findPlacement,
+  type GroundProbe,
+  overlayPlacements,
+  type Placement,
+  type PlacementFile,
+  resetPlacement,
+  seatZ,
+  type SignModel,
+  toPlacement,
+} from "@/lib/placement.ts";
 import BottomDrawer from "./BottomDrawer.tsx";
 import InspectorRail from "./InspectorRail.tsx";
 import LayerRail from "./LayerRail.tsx";
@@ -135,8 +146,25 @@ export default function Workbench({
     target: initialPreset.target,
   });
 
+  // Sign placements: the saved file plus unsaved edits, overlaid on the repo instances
+  const placementFile = useSignal<PlacementFile>({ version: 1, items: [] });
+  const placementSaved = useSignal("");
+  const placementDirty = useComputed(() =>
+    JSON.stringify(placementFile.value) !== placementSaved.value
+  );
+  const placementStatus = useSignal<string | null>(null);
+  const signModels = useSignal<SignModel[]>([]);
+  const signNames = useSignal<ReadonlySet<string>>(new Set());
+  const groundProbe = useRef<GroundProbe | null>(null);
+
+  const viewInstances = useComputed<IplInstance[]>(() => {
+    const base = world.value?.instances ?? [];
+    if (sourceId.value !== "repo") return base;
+    return overlayPlacements(base, placementFile.value.items, signModels.value);
+  });
+
   const filteredInstances = useComputed<IplInstance[]>(() => {
-    const list = world.value?.instances ?? [];
+    const list = viewInstances.value;
     const dist = districtFilter.value;
     const terms = searchQuery.value.trim().toLowerCase().split(/\s+/).filter(
       Boolean,
@@ -157,7 +185,7 @@ export default function Workbench({
   const selected = useComputed<IplInstance | null>(() => {
     const k = selectedKey.value;
     if (!k) return null;
-    return (world.value?.instances ?? []).find((i) => i.key === k) ?? null;
+    return viewInstances.value.find((i) => i.key === k) ?? null;
   });
 
   const districts = useComputed(() => world.value?.districts ?? []);
@@ -210,6 +238,116 @@ export default function Workbench({
     }
   };
 
+  const loadPlacements = async () => {
+    try {
+      const res = await fetch("/api/placements");
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading placements`);
+      const data = await res.json() as {
+        file: PlacementFile;
+        models: SignModel[];
+        signNames: string[];
+      };
+      placementFile.value = data.file;
+      placementSaved.value = JSON.stringify(data.file);
+      signModels.value = data.models;
+      signNames.value = new Set(data.signNames);
+    } catch (e) {
+      placementStatus.value = e instanceof Error ? e.message : String(e);
+    }
+  };
+
+  const moveSign = (inst: IplInstance, pos: Vec3, heading: number) => {
+    const items = placementFile.value.items.slice();
+    const idx = findPlacement(inst, items);
+    const next = toPlacement(
+      inst,
+      pos,
+      heading,
+      idx >= 0 ? items[idx] : null,
+      world.value?.instances ?? [],
+    );
+    if (idx >= 0) items[idx] = next;
+    else items.push(next);
+    placementFile.value = { version: 1, items };
+    placementStatus.value = null;
+  };
+
+  const resetSign = (inst: IplInstance) => {
+    const before = placementFile.value.items;
+    const items = resetPlacement(before, inst, world.value?.instances ?? []);
+    if (items === before) return;
+    placementFile.value = { version: 1, items };
+    if (inst.key.startsWith("placement:")) {
+      selectedKey.value = null;
+      placementStatus.value =
+        "Sign removed. Save, then run a build to delete its line.";
+    } else {
+      placementStatus.value = "Reset to the stock position. Save, then run a " +
+        "build to move the line back.";
+    }
+  };
+
+  const placeSign = (model: SignModel) => {
+    const t = cameraLive.value.target;
+    const ground = groundProbe.current?.(t[0], t[1]) ?? null;
+    if (ground === null) {
+      placementStatus.value =
+        "No COL ground under the camera target. Turn on the Col layer and aim at the ground.";
+      return;
+    }
+    let nearest: IplInstance | null = null;
+    let bestD = Infinity;
+    for (const i of world.value?.instances ?? []) {
+      const d = Math.hypot(i.pos[0] - t[0], i.pos[1] - t[1]);
+      if (d < bestD) {
+        bestD = d;
+        nearest = i;
+      }
+    }
+    if (nearest === null) {
+      placementStatus.value = "No instances loaded to place the sign in.";
+      return;
+    }
+    const added: Placement = {
+      modelId: model.id,
+      model: model.name,
+      ipl: nearest.sourceFile,
+      from: null,
+      // The origin is above the ground by the model's depth below it (the post).
+      pos: [t[0], t[1], seatZ(ground, model.minZ)],
+      heading: 0,
+    };
+    const items = [...placementFile.value.items, added];
+    placementFile.value = { version: 1, items };
+    selectedKey.value = `placement:${items.length - 1}`;
+    placementStatus.value = `Placed ${model.name} at ${t[0].toFixed(1)}, ${
+      t[1].toFixed(1)
+    }. Adjust it, then Save.`;
+  };
+
+  const savePlacements = async () => {
+    placementStatus.value = "Saving...";
+    try {
+      const res = await fetch("/api/placements", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(placementFile.value),
+      });
+      const data = await res.json() as { file?: PlacementFile; error?: string };
+      if (!res.ok || !data.file) {
+        throw new Error(data.error ?? `HTTP ${res.status}`);
+      }
+      placementFile.value = data.file;
+      placementSaved.value = JSON.stringify(data.file);
+      placementStatus.value =
+        `Saved ${data.file.items.length} placement(s). Run deno task install to apply them to the game.`;
+    } catch (e) {
+      placementStatus.value = `Not saved: ${
+        e instanceof Error ? e.message : String(e)
+      }`;
+    }
+  };
+
   const loadSplines = async () => {
     try {
       const res = await fetch("/api/splines");
@@ -242,6 +380,7 @@ export default function Workbench({
     globalThis.addEventListener("beforeunload", onBeforeUnload);
     loadSplines();
     loadAnnotations();
+    loadPlacements();
     return () => {
       globalThis.removeEventListener("beforeunload", onBeforeUnload);
     };
@@ -443,6 +582,8 @@ export default function Workbench({
             cameraGoal={cameraGoal}
             cameraLive={cameraLive}
             rendererBackend={rendererBackend}
+            signNames={signNames}
+            groundProbe={groundProbe}
           />
           <div class="absolute bottom-3 left-3 w-52 z-10 pointer-events-auto">
             <Minimap2D
@@ -465,6 +606,17 @@ export default function Workbench({
             splines={splines}
             annotations={annotations}
             cameraLive={cameraLive}
+            placement={{
+              signNames: signNames.value,
+              models: signModels.value,
+              items: placementFile.value.items,
+              dirty: placementDirty.value,
+              status: placementStatus.value,
+              onMove: moveSign,
+              onReset: resetSign,
+              onPlace: placeSign,
+              onSave: savePlacements,
+            }}
             onSelectAnnotation={onSelectAnnotation}
             onAddAnnotation={onAddAnnotation}
             onToggleAnnotation={onToggleAnnotation}

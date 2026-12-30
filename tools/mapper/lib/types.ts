@@ -52,6 +52,8 @@ export interface IplInstance {
   lodTarget: string | null;
   diffStatus?: "unchanged" | "added" | "removed" | "moved" | "changed";
   diffDetail?: string;
+  /** Stock position of a sign moved by src/signs/placements.json. */
+  placedFrom?: Vec3;
 }
 
 export interface ColSphere {
