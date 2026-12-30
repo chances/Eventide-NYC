@@ -2,105 +2,57 @@
   "version": 1,
   "items": [
     {
-      "id": "ann-1798606279536",
-      "title": "Fix traffic signal",
+      "id": "ann-1798608344221",
+      "title": "This landmass is a mess",
       "coords": [
-        -271.50064212661914,
-        730.9391843695705,
-        174.24488977010805
+        -320,
+        560,
+        120
       ],
       "camera": {
         "pos": [
-          -296.91509660072836,
-          752.0886964201945,
-          195.35581451254092
+          -223.91716693044557,
+          368.88284889842384,
+          210.62576813559787
         ],
         "target": [
-          -264.672203156612,
-          737.9915074910429,
-          174.47807511008935
+          -245.50166928444446,
+          397.47693350146346,
+          191.87934192702062
         ]
       },
-      "objectName": "speedsign70",
+      "objectName": "nshore_gnd03",
       "category": "general",
-      "status": "resolved",
-      "note": "",
-      "createdAt": "2026-12-30T04:51:19.536Z",
+      "status": "open",
+      "note": "The sinkhole is trash and there's way too many redundant polygons for flat shit. Burn it down with fire!",
+      "createdAt": "2026-12-30T05:25:44.221Z",
       "sourceId": "repo",
-      "instanceKey": "landne/landne.ipl:18440:3197:speedsign70",
-      "objectId": 3197,
-      "sourceFile": "landne/landne.ipl",
       "changes": [
         {
-          "op": "move",
-          "objectId": 1405,
-          "objectName": "trafficlight1",
-          "instanceKey": "landne/landne.ipl:6133:1405:trafficlight1",
+          "op": "remove",
+          "objectId": 3155,
+          "objectName": "nshore_gnd03",
+          "instanceKey": "landne/landne.ipl:6080:3155:nshore_gnd03",
           "sourceFile": "landne/landne.ipl",
           "from": {
             "pos": [
-              -256.91,
-              741.33,
-              174.49
+              -320,
+              560,
+              120
             ],
             "rot": [
               0,
               0,
-              -0.790435,
-              0.612545
+              0,
+              1
             ]
-          },
-          "to": {
-            "pos": [
-              -270.9022872215616,
-              732.3214962806733,
-              174.39068815802145
-            ],
-            "rot": [
-              0,
-              0,
-              -0.8521467259778986,
-              -0.5233029308203312
-            ]
-          },
-          "headingDelta": 138.65568813521259
-        },
-        {
-          "op": "move",
-          "objectId": 3197,
-          "objectName": "speedsign70",
-          "instanceKey": "landne/landne.ipl:18440:3197:speedsign70",
-          "sourceFile": "landne/landne.ipl",
-          "from": {
-            "pos": [
-              -270,
-              730,
-              172.63
-            ],
-            "rot": [
-              0,
-              0,
-              0.707107,
-              0.707107
-            ]
-          },
-          "to": {
-            "pos": [
-              -272.0989970316766,
-              729.5568724584676,
-              174.09909138219464
-            ],
-            "rot": [
-              0,
-              0,
-              0.9037966350459956,
-              0.4279621974889086
-            ]
-          },
-          "headingDelta": -39.3233891458072
+          }
         }
       ],
-      "related": []
+      "related": [],
+      "instanceKey": "landne/landne.ipl:6080:3155:nshore_gnd03",
+      "objectId": 3155,
+      "sourceFile": "landne/landne.ipl"
     },
     {
       "id": "ann-1798606053077",
@@ -207,114 +159,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "ann-1798601034351",
-      "title": "Bad speed sign placement",
-      "coords": [
-        -900.6046314936867,
-        569.8702570760106,
-        76.24574490474616
-      ],
-      "camera": {
-        "pos": [
-          -993.7015118946537,
-          484.9928015206292,
-          103.84577332077984
-        ],
-        "target": [
-          -992.3931503452479,
-          493.66967835955256,
-          100.6465515901138
-        ]
-      },
-      "sourceId": "repo",
-      "instanceKey": "landne/landne.ipl:18435:3195:speedsign40",
-      "objectId": 3195,
-      "sourceFile": "landne/landne.ipl",
-      "splineId": "portal-hill_tunnel1",
-      "objectName": "speedsign40",
-      "category": "general",
-      "status": "resolved",
-      "note": "Nudge this sign south, clip it into the neighboring streetlight, i.e. it'd appear as if the sign is hung from the light pole",
-      "createdAt": "2026-12-30T03:23:54.351Z",
-      "changes": [
-        {
-          "op": "move",
-          "objectId": 3195,
-          "objectName": "speedsign40",
-          "instanceKey": "landne/landne.ipl:18435:3195:speedsign40",
-          "sourceFile": "landne/landne.ipl",
-          "from": {
-            "pos": [
-              -901.8,
-              581,
-              78.48
-            ],
-            "rot": [
-              0,
-              0,
-              1,
-              0
-            ]
-          },
-          "to": {
-            "pos": [
-              -900.6046314936867,
-              569.8702570760106,
-              76.24574490474616
-            ],
-            "rot": [
-              0,
-              0,
-              0.9935385696308034,
-              -0.11349498075235322
-            ]
-          },
-          "headingDelta": -13.033650906315017
-        }
-      ],
-      "related": [],
-      "carPath": {
-        "objectName": "Tunl_Junc_Road03",
-        "instanceKey": "landne/landne.ipl:5740:2560:Tunl_Junc_Road03",
-        "distance": 10.7313195161667,
-        "point": [
-          -890.004028,
-          569.947998,
-          74.577698
-        ]
-      }
-    },
-    {
-      "id": "ann-1798600409594",
-      "title": "This landmass is a mess",
-      "coords": [
-        -320,
-        560,
-        120
-      ],
-      "camera": {
-        "pos": [
-          -223.91575654198328,
-          368.88389882343097,
-          210.62574568392625
-        ],
-        "target": [
-          -245.50025889598217,
-          397.4779834264706,
-          191.879319475349
-        ]
-      },
-      "sourceId": "repo",
-      "instanceKey": "landne/landne.ipl:6080:3155:nshore_gnd03",
-      "objectId": 3155,
-      "sourceFile": "landne/landne.ipl",
-      "objectName": "nshore_gnd03",
-      "category": "general",
-      "status": "open",
-      "note": "Get rid of it and the trees on it",
-      "createdAt": "2026-12-30T03:13:29.595Z"
     }
   ]
 }
