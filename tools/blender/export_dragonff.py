@@ -51,6 +51,16 @@ def select_only(objs):
         bpy.context.view_layer.objects.active = objs[0]
 
 
+def join_objects(objs, stem):
+    # GTA III draws one atomic per detail level for a map object, so a second mesh would be dropped.
+    # Object > Join keeps the active object's name and modifiers; never save the .blend afterwards.
+    target = next((o for o in objs if o.name == stem), objs[0])
+    select_only([target] + [o for o in objs if o != target])
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    return target
+
+
 def require_nonempty(path):
     # DragonFF writes a 0-byte file when nothing is selected; fail the build instead of shipping it.
     if os.path.getsize(path) == 0:
@@ -71,7 +81,8 @@ def export_collection(col, out_dir):
 
     if dff_objs:
         dff_path = os.path.join(out_dir, f"{stem}.dff")
-        select_only(dff_objs)
+        mesh_count = len(dff_objs)
+        select_only([join_objects(dff_objs, stem)])
         bpy.ops.export_dff.scene(
             filepath=dff_path,
             only_selected=True,
@@ -81,7 +92,7 @@ def export_collection(col, out_dir):
             check_existing=False,
         )
         require_nonempty(dff_path)
-        print(f"[dragonff] Exported {dff_path} ({len(dff_objs)} mesh(es))")
+        print(f"[dragonff] Exported {dff_path} ({mesh_count} mesh(es) joined)")
 
     if col_objs:
         col_path = os.path.join(out_dir, f"{stem}.col")
