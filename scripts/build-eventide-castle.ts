@@ -12,6 +12,7 @@
  *  - data/maps/evt_castle.col
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd, type TxdTextureInput } from "./build-menu-txd.ts";
@@ -482,6 +483,10 @@ function buildBustedFrosties(): RoomMesh {
   return m;
 }
 
+/**
+ * @remarks `writeFiles` also writes the models and places them in the IDE and IPL files.
+ * `build.ts` passes no `writeFiles` and keeps only the collision, so a build never places them.
+ */
 export async function buildCastleRoomAssets(opts: {
   writeFiles?: boolean;
   repoDir?: string;
@@ -523,45 +528,11 @@ export async function buildCastleRoomAssets(opts: {
       if (asset.filename.endsWith(".col")) continue;
       await Deno.writeFile(join(imgDir, asset.filename), asset.bytes);
     }
-    await upsertGenericColEntries(
-      repoDir,
-      Object.values(CASTLE_SET_ANCHORS).map((a) => a.name),
-      colChunks,
-    );
+    await writeColFragment(repoDir, "eventide-castle", colChunks);
     await registerCastleIdeAndIpl(repoDir);
   }
 
   return assets;
-}
-
-/**
- * Strips any existing COL entries matching `namesToReplace` from
- * `data/models/coll/generic.col` and appends `newColChunks`.
- */
-export async function upsertGenericColEntries(
-  repoDir: string,
-  namesToReplace: string[],
-  newColChunks: Uint8Array[],
-): Promise<void> {
-  const genericColPath = join(repoDir, "data", "models", "coll", "generic.col");
-  const baseCol = await Deno.readFile(genericColPath);
-  const dv = new DataView(baseCol.buffer, baseCol.byteOffset, baseCol.byteLength);
-  const dec = new TextDecoder();
-  const replaceSet = new Set(namesToReplace.map((n) => n.toLowerCase()));
-  const kept: Uint8Array[] = [];
-  let p = 0;
-  while (p + 8 <= baseCol.length) {
-    const sz = dv.getUint32(p + 4, true);
-    const total = 8 + sz;
-    if (p + total > baseCol.length) break;
-    const name = dec.decode(baseCol.subarray(p + 8, p + 30)).replace(/\0.*/, "").toLowerCase();
-    if (!replaceSet.has(name)) {
-      kept.push(baseCol.subarray(p, p + total));
-    }
-    p += total;
-  }
-  await ensureDir(join(repoDir, "data", "models", "coll"));
-  await Deno.writeFile(genericColPath, concat([...kept, ...newColChunks]));
 }
 
 export async function registerCastleIdeAndIpl(repoDir: string): Promise<void> {

@@ -18,6 +18,8 @@ import { say } from "./log.ts";
 
 export interface IntegrityOptions {
   checkShoresideSync?: boolean;
+  /** Before the build assembles generic.col, models cannot be checked for COL entries. */
+  preBuild?: boolean;
 }
 
 /** Parses `data/CLEO/strings.fxt` and returns defined keys + any duplicate/syntax problems. */
@@ -46,6 +48,9 @@ export function checkStringsFxt(fxtText: string): {
   }
   return { keys, problems };
 }
+
+/** Placards mounted flat on walls, exempt from the COL entry requirement. */
+const WALL_PLACARD_MODELS = new Set(["carlist_com", "carlist_ind"]);
 
 /** The only handling names `gta3.exe` 1.0 knows (`cHandlingDataMgr::GetHandlingId`, table at `0x6013E8`). */
 const HANDLING_NAMES = new Set(
@@ -345,7 +350,7 @@ export async function checkAllIntegrity(
   } catch {
     // Optional
   }
-  for (const ideFile of ["generic.IDE", "misslib.ide"]) {
+  for (const ideFile of options.preBuild ? [] : ["generic.IDE", "misslib.ide"]) {
     try {
       const ideText = await Deno.readTextFile(join(root, "data", "maps", ideFile));
       let inObjs = false;
@@ -364,7 +369,10 @@ export async function checkAllIntegrity(
         if (!inObjs) continue;
         const parts = line.split(",").map((s) => s.trim());
         const model = parts[1]?.toLowerCase() ?? "";
-        if (model && customDffs.has(model) && !colModelNames.has(model)) {
+        if (
+          model && customDffs.has(model) && !colModelNames.has(model) &&
+          !WALL_PLACARD_MODELS.has(model)
+        ) {
           problems.push(
             `data/maps/${ideFile}: custom model "${model}" has a .dff in data/models/gta3.img/ but no COL entry in any .col archive (causes 0x004BA4DF crash on spawn)`,
           );

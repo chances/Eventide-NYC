@@ -146,6 +146,57 @@ export interface AnomalyItem {
   coords: Vec3;
 }
 
+export interface CarPathNode {
+  type: number; // 0 = null, 1 = external, 2 = internal
+  next: number; // index in the same 12-node group, -1 = none
+  cross: boolean;
+  pos: Vec3; // object-local, already divided by 16
+  width: number;
+  numLeft: number;
+  numRight: number;
+}
+
+export interface CarPathGroup {
+  id: number;
+  modelName: string;
+  sourceFile: string;
+  nodes: CarPathNode[]; // always 12 entries
+}
+
+export interface AnnotationPose {
+  pos: Vec3;
+  rot: Quat4;
+}
+
+export interface AnnotationChange {
+  op: "move" | "add" | "remove";
+  instanceKey?: string; // absent for "add"
+  objectId: number;
+  objectName: string;
+  sourceFile?: string;
+  from?: AnnotationPose; // absent for "add"
+  to?: AnnotationPose; // absent for "remove"
+  headingDelta?: number; // degrees, counter-clockwise, move only
+}
+
+export interface AnnotationRelated {
+  instanceKey: string;
+  objectId: number;
+  objectName: string;
+  pos: Vec3;
+}
+
+export interface AnnotationCarPath {
+  objectName: string;
+  instanceKey: string;
+  distance: number;
+  point: Vec3;
+}
+
+/**
+ * @remarks `scripts/apply-annotations.ts` applies `changes` to data/maps during
+ * the build and sets `status` to "resolved". It keeps applying resolved ones.
+ */
 export interface AnnotationItem {
   id: string;
   title: string;
@@ -156,11 +207,13 @@ export interface AnnotationItem {
   objectId?: number;
   objectName: string;
   sourceFile?: string;
-  splineId?: string;
   category: string;
   status: "open" | "resolved";
   note: string;
   createdAt: string;
+  changes?: AnnotationChange[];
+  related?: AnnotationRelated[];
+  carPath?: AnnotationCarPath;
 }
 
 export interface WorldPayload {

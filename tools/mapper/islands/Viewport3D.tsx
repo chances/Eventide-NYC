@@ -3,6 +3,7 @@ import type { Signal } from "@preact/signals";
 import type {
   AnnotationItem,
   IplInstance,
+  Quat4,
   ShadingMode,
   SplinePath,
   Vec3,
@@ -14,6 +15,26 @@ import {
   type MaterialInput,
   mergeMaterials,
 } from "@/lib/merge.ts";
+import {
+  ensureGhostsForKeys,
+  type Ghost,
+  ghostIsEdited,
+  newGhostId,
+} from "@/lib/ghosts.ts";
+import {
+  centroid,
+  headingDeltaBetween,
+  pointsInRect,
+  type Pose,
+  rotatePoseAbout,
+  type ScreenPoint,
+  toGameRot,
+  translatePose,
+} from "@/lib/pose-math.ts";
+import { createTransformGizmos } from "@/lib/gizmo.ts";
+import { screenSizedExtent } from "@/lib/screen-size.ts";
+
+export type GizmoMode = "off" | "transform";
 
 export interface LayerFlags {
   showDff: boolean;
@@ -36,9 +57,15 @@ export interface CameraGoal {
 export interface Viewport3DProps {
   sourceId: Signal<string>;
   instances: Signal<IplInstance[]>;
+  allInstances: Signal<IplInstance[]>;
+  onOpenAnnotation: (id: string) => void;
   splines: Signal<SplinePath[]>;
   annotations: Signal<AnnotationItem[]>;
   selectedKey: Signal<string | null>;
+  selectedKeys: Signal<string[]>;
+  selectedGhostIds: Signal<string[]>;
+  ghosts: Signal<Ghost[]>;
+  gizmo: Signal<GizmoMode>;
   shadingMode: Signal<ShadingMode>;
   layers: Signal<LayerFlags>;
   zSliceEnabled: Signal<boolean>;
@@ -95,12 +122,34 @@ function parseMeshBundle(buf: ArrayBuffer) {
   return { header, verts, normals, uvs, colors, indices, triMats };
 }
 
+/**
+ * @remarks Meshes render the conjugate of the stored IPL rotation. Gizmos are
+ * drawn from their own scene and composited last; in the world scene the
+ * order-independent transparency pass would tint over them. Selection is an
+ * outline pass plus a fill child mesh, which ignores raycasts.
+ */
+// High-contrast yellow: unlike anything in the city's greys, greens and brick
+const SELECTION_HEX = 0xffe600;
+const SELECTION_RGB = [1, 0.9, 0] as const;
+
+// Stored IPL rotations are inverted; GTA III applies the conjugate, so meshes render it.
+function setGameQuaternion(
+  obj: {
+    quaternion: { set(x: number, y: number, z: number, w: number): unknown };
+  },
+  ipl: Quat4,
+) {
+  const q = toGameRot(ipl);
+  obj.quaternion.set(q[0], q[1], q[2], q[3]);
+}
+
 export default function Viewport3D(props: Viewport3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Record<string, unknown>>({});
 
   useEffect(() => {
     let disposed = false;
+    let teardown: (() => void) | null = null;
     const host = hostRef.current;
     if (!host) return;
 
@@ -109,10 +158,17 @@ export default function Viewport3D(props: Viewport3DProps) {
       const { OrbitControls } = await import(
         "three/addons/controls/OrbitControls.js"
       );
+      const { TransformControls } = await import(
+        "three/addons/controls/TransformControls.js"
+      );
       const { oitPass } = await import(
         "three/addons/tsl/display/OITPassNode.js"
       );
-      const { attribute, texture, uv, vec4 } = await import("three/tsl");
+      const { outline } = await import(
+        "three/addons/tsl/display/OutlineNode.js"
+      );
+      const { attribute, float, mix, pass, texture, uv, vec3, vec4 } =
+        await import("three/tsl");
       if (disposed) return;
 
       const scene = new THREE.Scene();
@@ -145,11 +201,35 @@ export default function Viewport3D(props: Viewport3DProps) {
         ? "WebGPU"
         : "WebGL2";
 
+      const gizmoScene = new THREE.Scene();
+
+      // Meshes the outline pass traces, refilled every frame
+      const outlined: InstanceType<typeof THREE.Object3D>[] = [];
+
       // Native Weighted Blended OIT pipeline (Three.js r186+)
       let renderPipeline: { render(): void; dispose?(): void } | null = null;
       try {
         const rp = new THREE.RenderPipeline(renderer);
-        rp.outputNode = oitPass(scene, camera);
+        // Outline drawn over the scene: solid where visible, fainter where
+        // the selected object is hidden behind other geometry
+        const selectionOutline = outline(scene, camera, {
+          selectedObjects: outlined,
+          edgeThickness: float(1),
+          downSampleRatio: 1,
+        });
+        const mask = selectionOutline.visibleEdge
+          .add(selectionOutline.hiddenEdge.mul(0.45))
+          .mul(6)
+          .saturate();
+        const world = mix(
+          oitPass(scene, camera),
+          vec4(vec3(...SELECTION_RGB), 1),
+          mask,
+        );
+        // Gizmos get their own transparent layer: in the world pass, ghosts
+        // and order-independent blending would tint over them
+        const overlay = pass(gizmoScene, camera);
+        rp.outputNode = mix(world, vec4(overlay.rgb, 1), overlay.a);
         renderPipeline = rp;
       } catch {
         renderPipeline = null;
@@ -194,6 +274,7 @@ export default function Viewport3D(props: Viewport3DProps) {
         splines: new THREE.Group(),
         lodLinks: new THREE.Group(),
         annotations: new THREE.Group(),
+        ghosts: new THREE.Group(),
       };
       Object.values(groups).forEach((g) => scene.add(g));
 
@@ -548,7 +629,7 @@ export default function Viewport3D(props: Viewport3DProps) {
         mesh: InstanceType<typeof THREE.Mesh>,
       ) => {
         if (Array.isArray(mesh.material)) {
-          mesh.material.forEach((mm) => mm.dispose());
+          mesh.material.forEach((mm: { dispose(): void }) => mm.dispose());
         } else {
           mesh.material.dispose();
         }
@@ -683,6 +764,9 @@ export default function Viewport3D(props: Viewport3DProps) {
       };
 
       let markerInstKeys: string[] = [];
+      let markerList: IplInstance[] = [];
+      let markerMesh: InstanceType<typeof THREE.InstancedMesh> | null = null;
+      let screenSizeKey = "";
       const dummyObj = new THREE.Object3D();
       const tmpColor = new THREE.Color();
 
@@ -691,7 +775,7 @@ export default function Viewport3D(props: Viewport3DProps) {
         clearGroup(groups.lodLinks);
         const list = props.instances.value;
         const l = props.layers.value;
-        const selKey = props.selectedKey.value;
+        const selSet = new Set(props.selectedKeys.value);
         const sliceOn = props.zSliceEnabled.value;
         const sliceZ = props.zSliceValue.value;
         const sliceT = props.zSliceThickness.value;
@@ -700,9 +784,12 @@ export default function Viewport3D(props: Viewport3DProps) {
           ? list.filter((inst) => Math.abs(inst.pos[2] - sliceZ) <= sliceT)
           : list;
         markerInstKeys = visible.map((inst) => inst.key);
+        markerList = visible;
+        markerMesh = null;
+        screenSizeKey = "";
 
         if (visible.length > 0) {
-          const boxGeo = new THREE.BoxGeometry(5, 5, 5);
+          const boxGeo = new THREE.BoxGeometry(1, 1, 1);
           const boxMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
           const instMesh = new THREE.InstancedMesh(
             boxGeo,
@@ -711,12 +798,6 @@ export default function Viewport3D(props: Viewport3DProps) {
           );
           for (let i = 0; i < visible.length; i++) {
             const inst = visible[i];
-            const s = inst.key === selKey ? 2.4 : inst.isLod ? 1.3 : 0.85;
-            dummyObj.position.set(inst.pos[0], inst.pos[1], inst.pos[2]);
-            dummyObj.scale.set(s, s, s);
-            dummyObj.updateMatrix();
-            instMesh.setMatrixAt(i, dummyObj.matrix);
-
             let color = 0x5b6b80;
             if (
               l.diffOverlay &&
@@ -726,8 +807,8 @@ export default function Viewport3D(props: Viewport3DProps) {
               if (inst.diffStatus === "added") color = 0x2ea043;
               else if (inst.diffStatus === "removed") color = 0xf85149;
               else color = 0xd29922;
-            } else if (inst.key === selKey) {
-              color = 0x38bdf8;
+            } else if (selSet.has(inst.key)) {
+              color = SELECTION_HEX;
             } else if (!inst.hasDff || (!inst.isLod && !inst.hasCol)) {
               color = 0xf85149;
             } else if (inst.isLod) {
@@ -736,10 +817,12 @@ export default function Viewport3D(props: Viewport3DProps) {
             tmpColor.setHex(color);
             instMesh.setColorAt(i, tmpColor);
           }
-          instMesh.instanceMatrix.needsUpdate = true;
           if (instMesh.instanceColor) instMesh.instanceColor.needsUpdate = true;
           instMesh.userData = { isMarkerInstanced: true };
+          // Sized by updateScreenSizes, which also places the instances
+          instMesh.frustumCulled = false;
           groups.markers.add(instMesh);
+          markerMesh = instMesh;
         }
 
         if (l.showLodLinks) {
@@ -797,7 +880,8 @@ export default function Viewport3D(props: Viewport3DProps) {
 
       const rebuildAnnotations = () => {
         clearGroup(groups.annotations);
-        const geo = new THREE.OctahedronGeometry(3.5, 0);
+        screenSizeKey = "";
+        const geo = new THREE.OctahedronGeometry(0.5, 0);
         for (const ann of props.annotations.value) {
           const mesh = new THREE.Mesh(
             geo,
@@ -805,8 +889,125 @@ export default function Viewport3D(props: Viewport3DProps) {
               color: ann.status === "open" ? 0xff4da6 : 0x3fb950,
             }),
           );
-          mesh.position.set(ann.coords[0], ann.coords[1], ann.coords[2] + 3);
+          mesh.position.set(ann.coords[0], ann.coords[1], ann.coords[2]);
+          mesh.userData = { annotationId: ann.id, baseZ: ann.coords[2] };
           groups.annotations.add(mesh);
+        }
+      };
+
+      // Faint fill over selected meshes, so thin poles and signs read too
+      const fillMaterial = new THREE.MeshBasicMaterial({
+        color: SELECTION_HEX,
+        transparent: true,
+        opacity: 0.18,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      });
+      const fills = new Map<
+        InstanceType<typeof THREE.Mesh>,
+        InstanceType<typeof THREE.Mesh>
+      >();
+      const meshedKeys = new Set<string>();
+
+      const syncSelection = () => {
+        const keys = new Set(props.selectedKeys.value);
+        const ghostIds = new Set(props.selectedGhostIds.value);
+        outlined.length = 0;
+        meshedKeys.clear();
+        for (const group of [groups.dff, groups.lodDff, groups.ghosts]) {
+          for (const ch of group.children) {
+            const ud = ch.userData as {
+              instKey?: string;
+              inst?: IplInstance;
+              ghostId?: string;
+            };
+            const key = ud.instKey ?? ud.inst?.key;
+            const ghostSource = ud.ghostId
+              ? props.ghosts.value.find((g) => g.id === ud.ghostId)?.instanceKey
+              : undefined;
+            const selected = ud.ghostId
+              ? ghostIds.has(ud.ghostId) ||
+                (ghostSource !== undefined && keys.has(ghostSource))
+              : key !== undefined && keys.has(key);
+            if (!selected || !ch.visible || !group.visible) continue;
+            outlined.push(ch);
+            if (key) meshedKeys.add(key);
+          }
+        }
+        const wanted = new Set(outlined);
+        for (const [mesh, fill] of fills) {
+          if (wanted.has(mesh)) continue;
+          mesh.remove(fill);
+          fills.delete(mesh);
+        }
+        for (const obj of outlined) {
+          const mesh = obj as InstanceType<typeof THREE.Mesh>;
+          let fill = fills.get(mesh);
+          if (!fill) {
+            fill = new THREE.Mesh(mesh.geometry, fillMaterial);
+            fill.raycast = () => {}; // picking stays on the real mesh
+            mesh.add(fill);
+            fills.set(mesh, fill);
+          }
+          fill.geometry = mesh.geometry; // shading swaps replace geometry
+        }
+      };
+
+      // Markers and annotation pins keep a near-constant size on screen
+      const updateScreenSizes = () => {
+        const height = renderer.domElement.clientHeight || 1;
+        const selected = new Set(props.selectedKeys.value);
+        const cam = camera.position;
+        const stateKey = [
+          cam.x.toFixed(1),
+          cam.y.toFixed(1),
+          cam.z.toFixed(1),
+          height,
+          ...selected,
+          ...meshedKeys,
+        ].join("|");
+        if (stateKey === screenSizeKey) return;
+        screenSizeKey = stateKey;
+
+        const extent = (distance: number, pixels: number, maxWorld: number) =>
+          screenSizedExtent({
+            distance,
+            fovDeg: camera.fov,
+            viewportHeight: height,
+            pixels,
+            maxWorld,
+          });
+
+        if (markerMesh) {
+          for (let i = 0; i < markerList.length; i++) {
+            const inst = markerList[i];
+            const [x, y, z] = inst.pos;
+            const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
+            const isSelected = selected.has(inst.key);
+            // A selected object with a mesh is outlined; no marker over it
+            const s = isSelected && meshedKeys.has(inst.key)
+              ? 0
+              : extent(d, isSelected ? 10 : 5, inst.isLod ? 6 : 4);
+            dummyObj.position.set(x, y, z);
+            dummyObj.scale.set(s, s, s);
+            dummyObj.updateMatrix();
+            markerMesh.setMatrixAt(i, dummyObj.matrix);
+          }
+          markerMesh.instanceMatrix.needsUpdate = true;
+          markerMesh.boundingSphere = null; // recomputed for picking
+        }
+
+        for (const pin of groups.annotations.children) {
+          const baseZ = pin.userData.baseZ as number;
+          const d = Math.hypot(
+            pin.position.x - cam.x,
+            pin.position.y - cam.y,
+            baseZ - cam.z,
+          );
+          const s = extent(d, 14, 6);
+          pin.scale.set(s, s, s);
+          pin.position.z = baseZ + s; // sits just above the spot
         }
       };
 
@@ -833,12 +1034,7 @@ export default function Viewport3D(props: Viewport3DProps) {
                 new THREE.MeshBasicMaterial(),
               );
               mesh.position.set(inst.pos[0], inst.pos[1], inst.pos[2]);
-              mesh.quaternion.set(
-                inst.rot[0],
-                inst.rot[1],
-                inst.rot[2],
-                inst.rot[3],
-              );
+              setGameQuaternion(mesh, inst.rot);
               mesh.scale.set(inst.scale[0], inst.scale[1], inst.scale[2]);
               mesh.frustumCulled = true;
               mesh.updateMatrixWorld();
@@ -926,12 +1122,7 @@ export default function Viewport3D(props: Viewport3DProps) {
             if (!dff || disposed) continue;
             const mesh = new THREE.Mesh(dff.geo, new THREE.MeshBasicMaterial());
             mesh.position.set(inst.pos[0], inst.pos[1], inst.pos[2]);
-            mesh.quaternion.set(
-              inst.rot[0],
-              inst.rot[1],
-              inst.rot[2],
-              inst.rot[3],
-            );
+            setGameQuaternion(mesh, inst.rot);
             mesh.scale.set(inst.scale[0], inst.scale[1], inst.scale[2]);
             mesh.frustumCulled = true;
             mesh.userData = {
@@ -1152,7 +1343,7 @@ export default function Viewport3D(props: Viewport3DProps) {
         slicePlane.position.z = props.zSliceValue.value;
 
         const side = l.doubleSided ? THREE.DoubleSide : THREE.FrontSide;
-        groups.col.traverse((obj) => {
+        groups.col.traverse((obj: unknown) => {
           const m =
             (obj as { material?: { side?: number; needsUpdate?: boolean } })
               .material;
@@ -1198,20 +1389,60 @@ export default function Viewport3D(props: Viewport3DProps) {
         reapplyShadingAll,
       };
 
-      // Picking
+      // Picking, selection, box select and ghost gestures.
+      // Ctrl-drag box selects. Dragging a ghost slides it along the terrain.
+      // Shift-click adds or removes one object. Capture-phase listeners on the
+      // host stop OrbitControls from starting an orbit for these gestures.
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      const planeHit = new THREE.Vector3();
+      const projected = new THREE.Vector3();
+      const boxEl = document.createElement("div");
+      boxEl.style.cssText =
+        "position:absolute;left:0;top:0;width:0;height:0;border:1px dashed #38bdf8;background:rgba(56,189,248,0.12);pointer-events:none;display:none;";
+      host.appendChild(boxEl);
+
       let downX = 0, downY = 0;
-      const onDown = (e: PointerEvent) => {
-        downX = e.clientX;
-        downY = e.clientY;
-      };
-      const onUp = (e: PointerEvent) => {
-        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+      let pickMode: "none" | "box" | "ghost" = "none";
+      let boxStart = { x: 0, y: 0 };
+      let dragIds: string[] = [];
+      let dragStart = new Map<string, Pose>();
+      let dragAnchor: Vec3 = [0, 0, 0];
+
+      const setPointer = (e: PointerEvent) => {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
+      };
+      const localXY = (e: PointerEvent) => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      };
+      // Terrain under the pointer (placed meshes, never ghosts), else the z=0 plane
+      const terrainHit = (): Vec3 | null => {
+        const hits = raycaster.intersectObjects(
+          [...groups.dff.children, ...groups.lodDff.children].filter((c) =>
+            c.visible
+          ),
+          false,
+        );
+        if (hits[0]) {
+          const p = hits[0].point;
+          return [p.x, p.y, p.z];
+        }
+        if (raycaster.ray.intersectPlane(plane, planeHit)) {
+          return [planeHit.x, planeHit.y, planeHit.z];
+        }
+        return null;
+      };
+      const ghostHit = (): string | null => {
+        const hit = raycaster.intersectObjects(groups.ghosts.children, false)
+          .find((h: { object: { visible: boolean } }) => h.object.visible);
+        return hit ? (hit.object.userData.ghostId as string) : null;
+      };
+      const objectHitKey = (): string | null => {
         const hits = raycaster.intersectObjects(
           [
             ...groups.markers.children,
@@ -1221,25 +1452,397 @@ export default function Viewport3D(props: Viewport3DProps) {
           false,
         );
         const hit = hits.find(
-          (h) =>
+          (
+            h: {
+              object: { userData: Record<string, unknown> };
+              instanceId?: number;
+            },
+          ) =>
             h.object.userData?.instKey ||
             (h.object.userData?.isMarkerInstanced &&
               h.instanceId !== undefined),
         );
-        if (hit) {
-          if (
-            hit.object.userData?.isMarkerInstanced &&
-            hit.instanceId !== undefined
-          ) {
-            const key = markerInstKeys[hit.instanceId];
-            if (key) props.selectedKey.value = key;
-          } else {
-            props.selectedKey.value = hit.object.userData.instKey as string;
-          }
+        if (!hit) return null;
+        if (
+          hit.object.userData?.isMarkerInstanced && hit.instanceId !== undefined
+        ) {
+          return markerInstKeys[hit.instanceId] ?? null;
+        }
+        return hit.object.userData.instKey as string;
+      };
+
+      const selectKey = (key: string, additive: boolean) => {
+        const cur = props.selectedKeys.value;
+        const next = additive
+          ? (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key])
+          : [key];
+        props.selectedKeys.value = next;
+        props.selectedKey.value = next.includes(key)
+          ? key
+          : (next[next.length - 1] ?? null);
+        if (!additive) props.selectedGhostIds.value = [];
+      };
+      const clearSelection = () => {
+        props.selectedKeys.value = [];
+        props.selectedKey.value = null;
+        props.selectedGhostIds.value = [];
+      };
+
+      // Ghosts for the current selection; creates ones that do not exist yet
+      const gestureGhosts = (): Ghost[] => {
+        const ensured = ensureGhostsForKeys(
+          props.ghosts.value,
+          props.selectedKeys.value,
+          props.allInstances.value,
+          newGhostId,
+        );
+        if (ensured.ghosts.length !== props.ghosts.value.length) {
+          props.ghosts.value = ensured.ghosts;
+        }
+        const out = [...ensured.forKeys];
+        for (const id of props.selectedGhostIds.value) {
+          const g = ensured.ghosts.find((x) => x.id === id);
+          if (g && !out.includes(g)) out.push(g);
+        }
+        return out;
+      };
+
+      const placeGhostMesh = (
+        mesh: InstanceType<typeof THREE.Mesh>,
+        g: Ghost,
+      ) => {
+        mesh.position.set(g.current.pos[0], g.current.pos[1], g.current.pos[2]);
+        setGameQuaternion(mesh, g.current.rot);
+        const s = mesh.userData.scale as Vec3;
+        mesh.scale.set(s[0], s[1], s[2]);
+        const style = g.removed
+          ? "remove"
+          : g.kind === "added"
+          ? "add"
+          : ghostIsEdited(g)
+          ? "move"
+          : "plain";
+        if (mesh.userData.styleKey !== style) {
+          mesh.userData.styleKey = style;
+          const look = style === "remove"
+            ? { color: 0xf85149, opacity: 0.5, wireframe: true }
+            : style === "add"
+            ? { color: 0x2ea043, opacity: 0.5, wireframe: false }
+            : style === "move"
+            ? { color: 0x38bdf8, opacity: 0.5, wireframe: false }
+            : { color: 0x8b949e, opacity: 0.25, wireframe: false };
+          (mesh.material as { dispose(): void }).dispose();
+          mesh.material = new THREE.MeshBasicMaterial({
+            ...look,
+            transparent: true,
+            depthWrite: false,
+          });
+        }
+        mesh.updateMatrixWorld();
+      };
+
+      const ghostMeshes = new Map<string, InstanceType<typeof THREE.Mesh>>();
+      const ghostPending = new Set<string>();
+      const placeAllGhostMeshes = () => {
+        for (const g of props.ghosts.value) {
+          const m = ghostMeshes.get(g.id);
+          if (m) placeGhostMesh(m, g);
         }
       };
-      renderer.domElement.addEventListener("pointerdown", onDown);
-      renderer.domElement.addEventListener("pointerup", onUp);
+      const syncGhosts = () => {
+        const list = props.ghosts.value;
+        const live = new Set(list.map((g) => g.id));
+        for (const [id, mesh] of ghostMeshes) {
+          if (live.has(id)) continue;
+          groups.ghosts.remove(mesh);
+          (mesh.material as { dispose(): void }).dispose();
+          ghostMeshes.delete(id);
+        }
+        for (const g of list) {
+          const existing = ghostMeshes.get(g.id);
+          if (existing) {
+            placeGhostMesh(existing, g);
+            continue;
+          }
+          if (ghostPending.has(g.id)) continue;
+          ghostPending.add(g.id);
+          fetchDffAsset(props.sourceId.value, g.objectName).then((dff) => {
+            ghostPending.delete(g.id);
+            const latest = props.ghosts.value.find((x) => x.id === g.id);
+            if (!dff || disposed || !latest || ghostMeshes.has(g.id)) return;
+            const inst = latest.instanceKey
+              ? props.allInstances.value.find((i) =>
+                i.key === latest.instanceKey
+              )
+              : undefined;
+            // Shares the placed object's geometry; never disposed here
+            const mesh = new THREE.Mesh(dff.geo, new THREE.MeshBasicMaterial());
+            mesh.userData = {
+              ghostId: latest.id,
+              scale: inst?.scale ?? [1, 1, 1],
+              styleKey: "",
+            };
+            mesh.frustumCulled = false;
+            ghostMeshes.set(latest.id, mesh);
+            groups.ghosts.add(mesh);
+            placeGhostMesh(mesh, latest);
+          });
+        }
+      };
+
+      // Transform mode: move arrows plus a heading ring on a proxy at the
+      // selection centre, drawn in their own pass above the world
+      const proxy = new THREE.Object3D();
+      scene.add(proxy);
+      const gizmos = createTransformGizmos({
+        Controls: TransformControls,
+        camera,
+        domElement: renderer.domElement,
+        overlay: gizmoScene,
+        proxy,
+      });
+      const gizmoEvents = [gizmos.move, gizmos.rotate];
+      let onHandle = false;
+      let gizmoIds: string[] = [];
+      let gizmoLastPos: Vec3 = [0, 0, 0];
+      const gizmoLastQuat = new THREE.Quaternion();
+      const onGizmoDragging = (ev: { value: unknown }) => {
+        controls.enabled = !ev.value;
+        if (!ev.value) props.ghosts.value = [...props.ghosts.value];
+      };
+      const onGizmoChange = () => {
+        const list = gizmoIds
+          .map((id) => props.ghosts.value.find((g) => g.id === id))
+          .filter((g): g is Ghost => Boolean(g));
+        const p = proxy.position;
+        const delta: Vec3 = [
+          p.x - gizmoLastPos[0],
+          p.y - gizmoLastPos[1],
+          p.z - gizmoLastPos[2],
+        ];
+        gizmoLastPos = [p.x, p.y, p.z];
+        const q = proxy.quaternion;
+        const deg = headingDeltaBetween(
+          [gizmoLastQuat.x, gizmoLastQuat.y, gizmoLastQuat.z, gizmoLastQuat.w],
+          [q.x, q.y, q.z, q.w],
+        );
+        gizmoLastQuat.copy(q);
+        for (const g of list) {
+          g.current = translatePose(g.current, delta);
+          if (deg !== 0) {
+            g.current = rotatePoseAbout(g.current, gizmoLastPos, deg);
+          }
+        }
+        placeAllGhostMeshes();
+      };
+      for (const c of gizmoEvents) {
+        c.addEventListener("dragging-changed", onGizmoDragging);
+        c.addEventListener("objectChange", onGizmoChange);
+      }
+      const onHandleUp = () => {
+        gizmos.release();
+        controls.enabled = true;
+      };
+      globalThis.addEventListener("pointerup", onHandleUp);
+
+      const syncGizmo = () => {
+        if (props.gizmo.value === "off") {
+          gizmos.detach();
+          gizmoIds = [];
+          // Copies that were only shown for the mode go away with it
+          const kept = props.ghosts.value.filter((g) =>
+            g.kind === "added" || g.removed || ghostIsEdited(g)
+          );
+          if (kept.length !== props.ghosts.value.length) {
+            props.ghosts.value = kept;
+          }
+          return;
+        }
+        const list = gestureGhosts();
+        gizmoIds = list.map((g) => g.id);
+        if (list.length === 0) {
+          gizmos.detach();
+          return;
+        }
+        const c = centroid(list.map((g) => g.current));
+        gizmoLastPos = c;
+        proxy.position.set(c[0], c[1], c[2]);
+        proxy.quaternion.identity();
+        gizmoLastQuat.identity();
+        gizmos.attach();
+      };
+
+      const onCapDown = (e: PointerEvent) => {
+        if (e.button !== 0) return;
+        downX = e.clientX;
+        downY = e.clientY;
+        setPointer(e);
+        // A handle under the pointer belongs to TransformControls: its own
+        // pointerdown starts the drag, and OrbitControls stays out
+        onHandle = gizmos.claimHandle(pointer);
+        if (onHandle) {
+          controls.enabled = false;
+          return;
+        }
+        if (e.ctrlKey || e.metaKey) {
+          pickMode = "box";
+          boxStart = localXY(e);
+          boxEl.style.display = "block";
+          boxEl.style.left = `${boxStart.x}px`;
+          boxEl.style.top = `${boxStart.y}px`;
+          boxEl.style.width = "0px";
+          boxEl.style.height = "0px";
+          globalThis.addEventListener("pointermove", onDragMove);
+          globalThis.addEventListener("pointerup", onDragUp);
+          e.stopPropagation();
+          e.preventDefault();
+          return;
+        }
+        if (e.shiftKey) return; // shift-click is a selection toggle, handled on pointerup
+        const id = ghostHit();
+        if (id) beginGhostDrag(id);
+        if (pickMode === "ghost") {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      };
+
+      const beginGhostDrag = (hitId: string) => {
+        const hitGhost = props.ghosts.value.find((g) => g.id === hitId);
+        if (!hitGhost) return;
+        const inSelection = (hitGhost.instanceKey !== undefined &&
+          props.selectedKeys.value.includes(hitGhost.instanceKey)) ||
+          props.selectedGhostIds.value.includes(hitGhost.id);
+        if (!inSelection) {
+          props.selectedKeys.value = hitGhost.instanceKey
+            ? [hitGhost.instanceKey]
+            : [];
+          props.selectedKey.value = hitGhost.instanceKey ?? null;
+          props.selectedGhostIds.value = [hitGhost.id];
+        }
+        const anchor = terrainHit();
+        if (!anchor) return;
+        const list = gestureGhosts();
+        dragIds = list.map((g) => g.id);
+        dragStart = new Map(list.map((g): [string, Pose] => [g.id, {
+          pos: [...g.current.pos] as Vec3,
+          rot: [...g.current.rot] as Pose["rot"],
+        }]));
+        dragAnchor = anchor;
+        pickMode = "ghost";
+        globalThis.addEventListener("pointermove", onDragMove);
+        globalThis.addEventListener("pointerup", onDragUp);
+      };
+
+      const onDragMove = (e: PointerEvent) => {
+        if (pickMode === "box") {
+          const p = localXY(e);
+          const x = Math.min(boxStart.x, p.x);
+          const y = Math.min(boxStart.y, p.y);
+          boxEl.style.left = `${x}px`;
+          boxEl.style.top = `${y}px`;
+          boxEl.style.width = `${Math.abs(p.x - boxStart.x)}px`;
+          boxEl.style.height = `${Math.abs(p.y - boxStart.y)}px`;
+          return;
+        }
+        if (pickMode !== "ghost") return;
+        setPointer(e);
+        const hit = terrainHit();
+        if (!hit) return;
+        const delta: Vec3 = [
+          hit[0] - dragAnchor[0],
+          hit[1] - dragAnchor[1],
+          hit[2] - dragAnchor[2],
+        ];
+        for (const id of dragIds) {
+          const g = props.ghosts.value.find((x) => x.id === id);
+          const start = dragStart.get(id);
+          if (g && start) g.current = translatePose(start, delta);
+        }
+        placeAllGhostMeshes();
+      };
+
+      const onDragUp = (e: PointerEvent) => {
+        globalThis.removeEventListener("pointermove", onDragMove);
+        globalThis.removeEventListener("pointerup", onDragUp);
+        if (pickMode === "box") {
+          pickMode = "none";
+          boxEl.style.display = "none";
+          const p = localXY(e);
+          if (Math.hypot(p.x - boxStart.x, p.y - boxStart.y) < 4) {
+            if (!e.shiftKey) clearSelection();
+            return;
+          }
+          const rect = renderer.domElement.getBoundingClientRect();
+          const points: ScreenPoint[] = [];
+          for (const inst of props.instances.value) {
+            projected.set(inst.pos[0], inst.pos[1], inst.pos[2]).project(
+              camera,
+            );
+            if (projected.z < -1 || projected.z > 1) continue;
+            points.push({
+              key: inst.key,
+              x: ((projected.x + 1) / 2) * rect.width,
+              y: ((1 - projected.y) / 2) * rect.height,
+            });
+          }
+          const keys = pointsInRect(points, {
+            x0: boxStart.x,
+            y0: boxStart.y,
+            x1: p.x,
+            y1: p.y,
+          });
+          const base = e.shiftKey ? props.selectedKeys.value : [];
+          const merged = [...new Set([...base, ...keys])];
+          props.selectedKeys.value = merged;
+          props.selectedKey.value = merged[merged.length - 1] ?? null;
+          if (!e.shiftKey) props.selectedGhostIds.value = [];
+          return;
+        }
+        if (pickMode === "ghost") {
+          pickMode = "none";
+          // Commit once per gesture so the ghost list and form see the edit
+          props.ghosts.value = [...props.ghosts.value];
+        }
+      };
+
+      // Plain click selection (no drag, no Ctrl)
+      const onClickUp = (e: PointerEvent) => {
+        if (pickMode !== "none" || onHandle) return;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+        setPointer(e);
+        const annotationId = raycaster.intersectObjects(
+          groups.annotations.children,
+          false,
+        )[0]?.object.userData.annotationId as string | undefined;
+        if (annotationId) {
+          props.onOpenAnnotation(annotationId);
+          return;
+        }
+        const gid = ghostHit();
+        if (gid) {
+          const g = props.ghosts.value.find((x) => x.id === gid);
+          if (g?.instanceKey) {
+            selectKey(g.instanceKey, e.shiftKey);
+          } else if (!e.shiftKey) {
+            props.selectedKeys.value = [];
+            props.selectedKey.value = null;
+            props.selectedGhostIds.value = [gid];
+          }
+          return;
+        }
+        const key = objectHitKey();
+        if (key) {
+          selectKey(key, e.shiftKey);
+        } else if (!e.shiftKey) {
+          clearSelection();
+        }
+      };
+
+      Object.assign(sceneRef.current, { syncGhosts, syncGizmo });
+
+      host.addEventListener("pointerdown", onCapDown, true);
+      renderer.domElement.addEventListener("pointerup", onClickUp);
 
       // WASD fly keys
       const keys = new Set<string>();
@@ -1247,9 +1850,15 @@ export default function Viewport3D(props: Viewport3DProps) {
         if (
           (e.target instanceof HTMLInputElement &&
             e.target.type !== "radio") ||
-          e.target instanceof HTMLTextAreaElement
+          e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLSelectElement
         ) return;
-        keys.add(e.key.toLowerCase());
+        const k = e.key.toLowerCase();
+        keys.add(k);
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (k === "g" && !e.repeat) {
+          props.gizmo.value = props.gizmo.value === "off" ? "transform" : "off";
+        } else if (k === "escape") props.gizmo.value = "off";
       };
       const onKeyUp = (e: KeyboardEvent) => {
         keys.delete(e.key.toLowerCase());
@@ -1388,23 +1997,39 @@ export default function Viewport3D(props: Viewport3DProps) {
         }
         updateLodVisibility();
         flushPendingSwaps();
+        syncSelection();
+        updateScreenSizes();
         if (renderPipeline) {
           renderPipeline.render();
         } else {
           renderer.render(scene, camera);
+          renderer.autoClear = false;
+          renderer.clearDepth();
+          renderer.render(gizmoScene, camera);
+          renderer.autoClear = true;
         }
       };
       renderer.setAnimationLoop(animate);
 
-      return () => {
-        renderer.domElement.removeEventListener("pointerdown", onDown);
-        renderer.domElement.removeEventListener("pointerup", onUp);
+      teardown = () => {
+        host.removeEventListener("pointerdown", onCapDown, true);
+        renderer.domElement.removeEventListener("pointerup", onClickUp);
+        globalThis.removeEventListener("pointermove", onDragMove);
+        globalThis.removeEventListener("pointerup", onDragUp);
+        for (const c of gizmoEvents) {
+          c.removeEventListener("dragging-changed", onGizmoDragging);
+          c.removeEventListener("objectChange", onGizmoChange);
+        }
+        globalThis.removeEventListener("pointerup", onHandleUp);
+        gizmos.dispose();
+        boxEl.remove();
         globalThis.removeEventListener("keydown", onKeyDown);
         globalThis.removeEventListener("keyup", onKeyUp);
         globalThis.removeEventListener("resize", onResize);
         resizeObserver.disconnect();
         renderer.setAnimationLoop(null);
         renderPipeline?.dispose?.();
+        fillMaterial.dispose();
         controls.dispose();
         renderer.dispose();
       };
@@ -1412,6 +2037,8 @@ export default function Viewport3D(props: Viewport3DProps) {
 
     return () => {
       disposed = true;
+      teardown?.();
+      teardown = null;
     };
   }, []);
 
@@ -1441,6 +2068,7 @@ export default function Viewport3D(props: Viewport3DProps) {
     props.shadingMode.value,
     props.layers.value,
     props.selectedKey.value,
+    props.selectedKeys.value,
     props.zSliceEnabled.value,
     props.zSliceValue.value,
     props.zSliceThickness.value,
@@ -1455,6 +2083,21 @@ export default function Viewport3D(props: Viewport3DProps) {
     ref.rebuildSplines?.();
     ref.rebuildAnnotations?.();
   }, [props.splines.value, props.annotations.value]);
+
+  // React to ghost list, selection and gizmo mode changes
+  useEffect(() => {
+    const ref = sceneRef.current as {
+      syncGhosts?: () => void;
+      syncGizmo?: () => void;
+    };
+    ref.syncGhosts?.();
+    ref.syncGizmo?.();
+  }, [
+    props.ghosts.value,
+    props.gizmo.value,
+    props.selectedKeys.value,
+    props.selectedGhostIds.value,
+  ]);
 
   // React to camera jumps
   useEffect(() => {

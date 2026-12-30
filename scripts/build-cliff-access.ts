@@ -14,6 +14,7 @@
  *    - data/maps/landne/landne.ipl          (places cliffstairs at (-1378.41, 572.09, 85.00))
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { dirname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd } from "./build-menu-txd.ts";
@@ -1394,38 +1395,6 @@ function buildPatchedLandneCol(gta3Dir: string): {
   };
 }
 
-// ============================================================================
-// Shared Merge / Section Patch Helpers (idempotent alongside build-speed-signs)
-// ============================================================================
-function mergeIntoGenericCol(
-  existingBytes: Uint8Array,
-  entriesToReplace: Map<string, Uint8Array>,
-): Uint8Array {
-  const dv = new DataView(
-    existingBytes.buffer,
-    existingBytes.byteOffset,
-    existingBytes.byteLength,
-  );
-  const kept: Uint8Array[] = [];
-  let p = 0;
-  while (p + 8 <= existingBytes.length) {
-    const sz = dv.getUint32(p + 4, true);
-    const name = dec
-      .decode(existingBytes.subarray(p + 8, p + 30))
-      .replace(/\0.*/, "")
-      .toLowerCase();
-    const total = 8 + sz;
-    if (!entriesToReplace.has(name)) {
-      kept.push(existingBytes.subarray(p, p + total));
-    }
-    p += total;
-  }
-  for (const entry of entriesToReplace.values()) {
-    kept.push(entry);
-  }
-  return concat(kept);
-}
-
 function patchSectionLines(
   text: string,
   sectionName: string,
@@ -1504,16 +1473,8 @@ export async function buildCliffAccess(repoDir: string): Promise<{
   const { dff } = buildCliffStairsMesh();
   await Deno.writeFile(join(modelsImgDir, "cliffstairs.dff"), dff);
 
-  // 4. Merge cliffstairs COLL into data/models/coll/generic.col
-  const genericColPath = join(modelsCollDir, "generic.col");
-  const baseCol = (await fileExists(genericColPath))
-    ? await Deno.readFile(genericColPath)
-    : await Deno.readFile(join(gta3Dir, "models", "coll", "generic.col"));
-  const updatedCol = mergeIntoGenericCol(
-    baseCol,
-    new Map([["cliffstairs", buildCliffStairsColEntry()]]),
-  );
-  await Deno.writeFile(genericColPath, updatedCol);
+  // 4. cliffstairs COLL
+  await writeColFragment(repoDir, "cliff-access", [buildCliffStairsColEntry()]);
 
   // 5. Register ID 1273 in data/maps/generic.IDE
   const idePath = join(repoDir, "data", "maps", "generic.IDE");

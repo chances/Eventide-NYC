@@ -9,6 +9,7 @@
  *  - Extra trees on the western side of LANDNE flanking the path
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { concat, type Vec3 } from "./ns/core.ts";
@@ -17,7 +18,6 @@ import { encodeColEntry, type ColMeshFace } from "./ns/ridge.ts";
 import {
   RoomMesh,
   serializeRoomDff,
-  upsertGenericColEntries,
   type BuiltAsset,
 } from "./build-eventide-castle.ts";
 
@@ -274,6 +274,10 @@ export function generateWesternLandneTrees(
   return trees;
 }
 
+/**
+ * @remarks `writeFiles` also writes the models and places them in the IDE and IPL files.
+ * `build.ts` passes no `writeFiles` and keeps only the collision, so a build never places them.
+ */
 export async function buildAsylumCastleAssets(opts: {
   writeFiles?: boolean;
   repoDir?: string;
@@ -314,11 +318,7 @@ export async function buildAsylumCastleAssets(opts: {
       if (asset.filename.endsWith(".col")) continue;
       await Deno.writeFile(join(imgDir, asset.filename), asset.bytes);
     }
-    await upsertGenericColEntries(
-      repoDir,
-      ASYLUM_OBJECTS.map((o) => o.name),
-      colChunks,
-    );
+    await writeColFragment(repoDir, "asylum-castle", colChunks);
     await registerAsylumCastleIdeAndIpl(repoDir);
   }
 

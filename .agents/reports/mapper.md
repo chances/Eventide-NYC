@@ -27,6 +27,7 @@ Built a standalone Fresh 2.x and Three.js WebGPU visual map inspection workbench
 
 > [!IMPORTANT]
 > The workbench is strictly read-only against game and repository map assets. Only user-created bookmarks write to [annotations.json](file:///C:/Users/chances/Documents/GTA%203/Projects/The%20Eventide%20in%20NYC/tools/mapper/annotations.json), preserving savegame compatibility and leaving `main.scm` and `$GTA3` untouched.
+> `deno task build` applies annotation `changes` to `data/maps/` IPLs and marks them resolved (`scripts/apply-annotations.ts`).
 
 ## System Architecture
 
@@ -71,7 +72,11 @@ flowchart LR
 3. **Search, State Persistence, and Linked Annotations:**
    - Persists camera `{ pos, target }` in `localStorage` (`eventide-mapper:camera`) across reloads, presets, jumps, and `beforeunload`.
    - Syncs the search filter to the `?q=` `URL` query parameter (seeded during `SSR` in [index.tsx](file:///C:/Users/chances/Documents/GTA%203/Projects/The%20Eventide%20in%20NYC/tools/mapper/routes/index.tsx)), treats space-separated terms as `OR` matches across model names and `IPL` paths, and provides an inline `x` clear button.
-   - Stores only non-derivable identity fields in [annotations.json](file:///C:/Users/chances/Documents/GTA%203/Projects/The%20Eventide%20in%20NYC/tools/mapper/annotations.json) (`sourceId`, `instanceKey`, `objectId`, `objectName`, `sourceFile`, optional `splineId`, `coords`, and `camera`), supporting categories `missing-col`, `missing-dff`, `missing-txd`, `inverted-normal`, `col-limit`, and `general`. Clicking an annotation jumps the camera and re-selects the live `IPL` instance at runtime.
+   - Stores annotations in `tools/mapper/annotations.json`: object identity, `coords`, `camera`, gesture `changes`, `related` objects and the nearest game `carPath` (30 m cutoff). Categories are `missing-col`, `missing-dff`, `missing-txd`, `inverted-normal`, `col-limit` and `general` (default). Opening one restores camera, selection, ghosts and form.
+   - `G` toggles transform mode (move arrows and heading ring together) on ghost copies; placed objects never move. Ghosts slide on terrain, and objects can be added or marked removed. Shift-click and Ctrl-drag select several.
+   - Selection is a yellow outline and fill; markers and annotation pins keep a near-constant screen size. Meshes render the conjugate of the stored IPL rotation.
+   - Layer checkboxes, panel visibility and bottom panel height persist in `localStorage`.
+   - Not covered: tilt editing, car path links for roads with no IDE car nodes, and box select over filtered-out objects.
 4. **Automated Anomaly Scanner:**
    - Flags missing `IDE`/`DFF`/`COL`/`TXD` references, `COLL` chunks exceeding `54,000` B (warning) or `55,000` B (critical crash), `NaN`/degenerate/`OOB` collision faces, inverted floor normals, vertical raycast floor gaps along tunnel/road splines, and undersized bounding spheres.
 

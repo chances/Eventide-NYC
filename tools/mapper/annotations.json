@@ -1,4 +1,320 @@
 {
   "version": 1,
-  "items": []
+  "items": [
+    {
+      "id": "ann-1798606279536",
+      "title": "Fix traffic signal",
+      "coords": [
+        -271.50064212661914,
+        730.9391843695705,
+        174.24488977010805
+      ],
+      "camera": {
+        "pos": [
+          -296.91509660072836,
+          752.0886964201945,
+          195.35581451254092
+        ],
+        "target": [
+          -264.672203156612,
+          737.9915074910429,
+          174.47807511008935
+        ]
+      },
+      "objectName": "speedsign70",
+      "category": "general",
+      "status": "resolved",
+      "note": "",
+      "createdAt": "2026-12-30T04:51:19.536Z",
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:18440:3197:speedsign70",
+      "objectId": 3197,
+      "sourceFile": "landne/landne.ipl",
+      "changes": [
+        {
+          "op": "move",
+          "objectId": 1405,
+          "objectName": "trafficlight1",
+          "instanceKey": "landne/landne.ipl:6133:1405:trafficlight1",
+          "sourceFile": "landne/landne.ipl",
+          "from": {
+            "pos": [
+              -256.91,
+              741.33,
+              174.49
+            ],
+            "rot": [
+              0,
+              0,
+              -0.790435,
+              0.612545
+            ]
+          },
+          "to": {
+            "pos": [
+              -270.9022872215616,
+              732.3214962806733,
+              174.39068815802145
+            ],
+            "rot": [
+              0,
+              0,
+              -0.8521467259778986,
+              -0.5233029308203312
+            ]
+          },
+          "headingDelta": 138.65568813521259
+        },
+        {
+          "op": "move",
+          "objectId": 3197,
+          "objectName": "speedsign70",
+          "instanceKey": "landne/landne.ipl:18440:3197:speedsign70",
+          "sourceFile": "landne/landne.ipl",
+          "from": {
+            "pos": [
+              -270,
+              730,
+              172.63
+            ],
+            "rot": [
+              0,
+              0,
+              0.707107,
+              0.707107
+            ]
+          },
+          "to": {
+            "pos": [
+              -272.0989970316766,
+              729.5568724584676,
+              174.09909138219464
+            ],
+            "rot": [
+              0,
+              0,
+              0.9037966350459956,
+              0.4279621974889086
+            ]
+          },
+          "headingDelta": -39.3233891458072
+        }
+      ],
+      "related": []
+    },
+    {
+      "id": "ann-1798606053077",
+      "title": "Fix junction with dam road",
+      "coords": [
+        -820,
+        565,
+        110
+      ],
+      "camera": {
+        "pos": [
+          -1004.2077225491408,
+          490.555037001562,
+          155.5920467381192
+        ],
+        "target": [
+          -1002.3196783791193,
+          496.58792662307206,
+          148.71639743566993
+        ]
+      },
+      "objectName": "nshore_dirt",
+      "category": "general",
+      "status": "open",
+      "note": "The junction ought be pretty and flush with the dam's dirt access road",
+      "createdAt": "2026-12-30T04:47:33.078Z",
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:6115:3184:nshore_dirt",
+      "objectId": 3184,
+      "sourceFile": "landne/landne.ipl",
+      "changes": [],
+      "related": [
+        {
+          "instanceKey": "landne/landne.ipl:6115:3184:nshore_dirt",
+          "objectId": 3184,
+          "objectName": "nshore_dirt",
+          "pos": [
+            -820,
+            565,
+            110
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ann-1798604436514",
+      "title": "Bad UV mapping and AI slop 3D geometry",
+      "coords": [
+        -294.66,
+        747.1,
+        170.34
+      ],
+      "camera": {
+        "pos": [
+          -214.30627542997257,
+          752.3030082374017,
+          213.31209440466176
+        ],
+        "target": [
+          -250.24735653353852,
+          744.1671944246011,
+          183.45007611163123
+        ]
+      },
+      "objectName": "nshore_tunw2b",
+      "category": "general",
+      "status": "open",
+      "note": "Fix the road lane markings and also the totally wonky geometry of connection to the north-south road",
+      "createdAt": "2026-12-30T04:20:36.514Z",
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:6105:3186:nshore_tunw2b",
+      "objectId": 3186,
+      "sourceFile": "landne/landne.ipl",
+      "changes": [],
+      "related": [
+        {
+          "instanceKey": "landne/landne.ipl:5889:2616:hill_tunnel1",
+          "objectId": 2616,
+          "objectName": "hill_tunnel1",
+          "pos": [
+            -890.190979,
+            606.10498,
+            83.547997
+          ]
+        },
+        {
+          "instanceKey": "landne/landne.ipl:6114:3171:LODnshorrd",
+          "objectId": 3171,
+          "objectName": "LODnshorrd",
+          "pos": [
+            175,
+            955,
+            162
+          ]
+        },
+        {
+          "instanceKey": "landne/landne.ipl:6105:3186:nshore_tunw2b",
+          "objectId": 3186,
+          "objectName": "nshore_tunw2b",
+          "pos": [
+            -294.66,
+            747.1,
+            170.34
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ann-1798601034351",
+      "title": "Bad speed sign placement",
+      "coords": [
+        -900.6046314936867,
+        569.8702570760106,
+        76.24574490474616
+      ],
+      "camera": {
+        "pos": [
+          -993.7015118946537,
+          484.9928015206292,
+          103.84577332077984
+        ],
+        "target": [
+          -992.3931503452479,
+          493.66967835955256,
+          100.6465515901138
+        ]
+      },
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:18435:3195:speedsign40",
+      "objectId": 3195,
+      "sourceFile": "landne/landne.ipl",
+      "splineId": "portal-hill_tunnel1",
+      "objectName": "speedsign40",
+      "category": "general",
+      "status": "resolved",
+      "note": "Nudge this sign south, clip it into the neighboring streetlight, i.e. it'd appear as if the sign is hung from the light pole",
+      "createdAt": "2026-12-30T03:23:54.351Z",
+      "changes": [
+        {
+          "op": "move",
+          "objectId": 3195,
+          "objectName": "speedsign40",
+          "instanceKey": "landne/landne.ipl:18435:3195:speedsign40",
+          "sourceFile": "landne/landne.ipl",
+          "from": {
+            "pos": [
+              -901.8,
+              581,
+              78.48
+            ],
+            "rot": [
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          "to": {
+            "pos": [
+              -900.6046314936867,
+              569.8702570760106,
+              76.24574490474616
+            ],
+            "rot": [
+              0,
+              0,
+              0.9935385696308034,
+              -0.11349498075235322
+            ]
+          },
+          "headingDelta": -13.033650906315017
+        }
+      ],
+      "related": [],
+      "carPath": {
+        "objectName": "Tunl_Junc_Road03",
+        "instanceKey": "landne/landne.ipl:5740:2560:Tunl_Junc_Road03",
+        "distance": 10.7313195161667,
+        "point": [
+          -890.004028,
+          569.947998,
+          74.577698
+        ]
+      }
+    },
+    {
+      "id": "ann-1798600409594",
+      "title": "This landmass is a mess",
+      "coords": [
+        -320,
+        560,
+        120
+      ],
+      "camera": {
+        "pos": [
+          -223.91575654198328,
+          368.88389882343097,
+          210.62574568392625
+        ],
+        "target": [
+          -245.50025889598217,
+          397.4779834264706,
+          191.879319475349
+        ]
+      },
+      "sourceId": "repo",
+      "instanceKey": "landne/landne.ipl:6080:3155:nshore_gnd03",
+      "objectId": 3155,
+      "sourceFile": "landne/landne.ipl",
+      "objectName": "nshore_gnd03",
+      "category": "general",
+      "status": "open",
+      "note": "Get rid of it and the trees on it",
+      "createdAt": "2026-12-30T03:13:29.595Z"
+    }
+  ]
 }

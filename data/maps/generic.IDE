@@ -409,6 +409,8 @@ objs
 3277, cedargaragedoor, colmansion, 1, 200, 0
 1269, ammu_planks_ind, ammuboards, 1, 110, 0
 1270, ammu_cluster_com, ammuboards, 1, 130, 0
+3278, carlist_com, carlist_com, 1, 160, 0
+3279, carlist_ind, carlist_ind, 1, 160, 0
 3250, fishstall3_chr, fishm_chr, 2, 46, 46, 0
 3251, fishstall4_chr, fishm_chr, 2, 46, 46, 0
 3252, fishstall4_des, fishm_chr, 2, 46, 46, 0

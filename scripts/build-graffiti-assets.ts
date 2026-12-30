@@ -9,13 +9,13 @@
  *    from docs/map_references/{portland,staunton,shoreside})
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd } from "./build-menu-txd.ts";
 
 const RW_VER = 0x0800ffff;
 const enc = new TextEncoder();
-const dec = new TextDecoder();
 
 export const GRAFFITI_TAG_ID = 3260;       // Zoey (Act 2: Ouroboros - Ch. 9 forest green / sky blue / black)
 export const GRAFFITI_TAG_TONI_ID = 3261;  // Toni (Act 1: thorns + mandala + moth)
@@ -1176,30 +1176,8 @@ const TAG_MODELS = [
   { id: SPRAYCAN_MODEL_ID, name: "spraycan" },
 ];
 
-async function ensureGenericColEntry(cwd: string) {
-  const colPath = join(cwd, "data", "models", "coll", "generic.col");
-  const raw = await Deno.readFile(colPath);
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const tagNames = new Set(TAG_MODELS.map((m) => m.name));
-  const kept: Uint8Array[] = [];
-  let off = 0;
-  while (off + 8 <= raw.length) {
-    const fourcc = dec.decode(raw.subarray(off, off + 4));
-    const size = dv.getUint32(off + 4, true);
-    const total = 8 + size;
-    if (fourcc !== "COLL" || off + total > raw.length) break;
-    const nameBytes = raw.subarray(off + 8, off + 30);
-    const nul = nameBytes.indexOf(0);
-    const name = dec.decode(nul >= 0 ? nameBytes.subarray(0, nul) : nameBytes).toLowerCase();
-    if (!tagNames.has(name)) {
-      kept.push(raw.subarray(off, off + total));
-    }
-    off += total;
-  }
-  for (const m of TAG_MODELS) {
-    kept.push(buildGraffitiColEntry(m.name, m.id));
-  }
-  await Deno.writeFile(colPath, concat(kept));
+async function writeColEntries(cwd: string) {
+  await writeColFragment(cwd, "graffiti-assets", TAG_MODELS.map((m) => buildGraffitiColEntry(m.name, m.id)));
 }
 
 async function ensureGenericIdeEntry(cwd: string) {
@@ -1250,7 +1228,7 @@ export async function buildGraffitiAssets(cwd: string) {
   await Deno.writeFile(join(imgDir, "spraycan.dff"), buildSprayCanDff());
 
   await ensureGenericIdeEntry(cwd);
-  await ensureGenericColEntry(cwd);
+  await writeColEntries(cwd);
 
   const wallBytes = await buildWallIndex(cwd);
   await Deno.writeFile(join(cleoDir, "graffiti_walls.bin"), wallBytes);

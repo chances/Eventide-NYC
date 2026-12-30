@@ -189,12 +189,12 @@ WHERE	Where are you going?!
 ZOEYBAD	...What have I done?!
 LANDSTK	Canyonero
 CS_BAY  Capital Autos Intake Bay: bring wanted stock models here for cash appraisal.
-CS_LIST Wanted Stock: Stallion, Kuruma, Idaho, BF Injection, Yakuza Stinger, Stinger, Cheetah, Landstalker, Yardie Lobo, Cartel Cruiser.
+CS_LIST Wanted Stock: Kuruma, Perennial, Manana, Police Car, Taxi, Cabbie, Stallion, Idaho, Sentinel, Chrysler 200, Esperanto, Blista.
 CS_STOP Bring the vehicle to a complete stop inside the bay for appraisal.
 CS_NO   Capital Autos isn't buying this model right now.
 CS_DUP  You have already delivered this model to Capital Autos.
 CS_WAIT Brokerage payout is only available at ~y~18:00~w~.
-CS_M4   Repo the ~b~Mafia Sentinel~w~ in Trenton and return it to the showroom.
+CS_M4   Repo the ~b~sedan~w~ in Belleville Park and return it to the showroom.
 CS_M5   Deliver the ~b~Stinger~w~ to the buyer at Newport Condo in Staunton.
 CS_M6   Repo the ~b~Yakuza Stinger~w~ from the Coliseum lot and bring it back to Harwood.
 CS_M7   Take the buyer in the ~b~Cheetah~w~ through Belleville Park and Torrington, then return.
@@ -213,8 +213,9 @@ CAR_ST	Cross-island contracts are on hold until ~y~Staunton Island~w~ is unlocke
 CAR_SH	High-end brokerage contracts will open once ~y~Shoreside Vale~w~ is unlocked.
 CS_ACQ  Vehicle acquired for Capital Autos stock!
 CS_REV  Capital Autos brokerage profit is ready to collect at the showroom desk.
-CS_WANT Capital Autos is looking for one of these.
+CS_WANT Capital Autos in Portland is looking for one of these.
 CS_WNST Capital Autos in Staunton is looking for one of these.
+CS_WNSH Pike Creek Import/Export is looking for one of these.
 CS_SEC  Capital Autos is now looking for armored trucks. Deliver one to the Staunton Garage.
 CS_DELV Car Delivered! $~1~
 MARHEAL Marie's Health:
