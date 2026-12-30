@@ -14,7 +14,8 @@ Build a Work mechanic for King of the Frosties that advances time by 6 hours.
 
 ## Traffic
 
-Move anything unrelated to traffic outside of `TrafficLaw`.
+- Confirm whether the speedometer is physically accurate
+- Move anything unrelated to traffic outside of `TrafficLaw`
 
 ## Police Scanner
 
@@ -23,3 +24,9 @@ See [Police Scanner Implementation Plan](.agents/plans/police-scanner.md).
 ## Upstate Insane Asylum
 
 Model and swap out the temporary Portland hospital for a one that fits the area, e.g. a community hospital.
+
+## Build Artifacts
+
+- Generate the `data/maps/**/*.col` archives the generators still patch in place
+- Stop generators rewriting tracked IDE and IPL files
+- Make `build-carlist-signs.ts` produce the same TXD bytes on every run

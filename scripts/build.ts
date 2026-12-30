@@ -12,52 +12,66 @@
  * bare <model> skips all of that model's assets (e.g. --skip-asset=dinerind).
  */
 
-import { basename, dirname, extname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
-import { includeTree } from "./includes.ts";
-import { checkIntegrityOrExit } from "./check-integrity.ts";
-import { say } from "./log.ts";
-import { buildMenuTxd, buildSingleTextureTxd, patchVanillaMenuTxd } from "./build-menu-txd.ts";
-import { buildCyrillicFontAtlas } from "./build-cyrillic-font.ts";
-import { buildTxdFromPngDir } from "./build-ped-txds.ts";
+import { basename, dirname, extname, join } from "@std/path";
+import { buildAmmunationBarricades } from "./build-ammunation-barricades.ts";
+import { buildBeretta92Fs } from "./build-beretta-92fs.ts";
 import { buildBusBlipTxd } from "./build-bus-blip-txd.ts";
-import { buildNoodleBlipTxd } from "./build-noodle-blip-txd.ts";
-import { buildGraffitiBlipTxd } from "./build-graffiti-blip-txd.ts";
-import { buildHorticSkin } from "./build-hortic-skin.ts";
-import { buildIgnatiusSkin } from "./build-ignatius-skin.ts";
-import { buildPentorSkin } from "./build-pentor-skin.ts";
-import { buildReinhardtSkin } from "./build-reinhardt-skin.ts";
-import { buildMarieSkin } from "./build-marie-skin.ts";
-import { buildPreacherSkins } from "./build-preacher-skins.ts";
-import { buildSpeedSigns } from "./build-speed-signs.ts";
+import { readBuildCache, updateBuildCache } from "./build-cache.ts";
+import { buildCarlistSigns } from "./build-carlist-signs.ts";
+import { buildCedarGarageDoor } from "./build-cedar-garage-door.ts";
 import { buildCharredChinatown } from "./build-charred-chinatown.ts";
-import { buildIndustColFixes } from "./build-indust-col-fixes.ts";
+import { buildChinatownAntenna } from "./build-chinatown-antenna.ts";
 import { buildCliffAccess } from "./build-cliff-access.ts";
-import { buildPicnicStairs } from "./build-picnic-stairs.ts";
+import { buildClothesPickupAssets } from "./build-clothes-pickup.ts";
+import { buildCyrillicFontAtlas } from "./build-cyrillic-font.ts";
+import { buildElfPedAssets } from "./build-elf-peds.ts";
+import { buildGangPedAssets, GANG_PED_SPECS } from "./build-gang-peds.ts";
+import { buildGoblinPedAssets } from "./build-goblin-peds.ts";
+import { buildGraffitiAssets } from "./build-graffiti-assets.ts";
+import { buildGraffitiBlipTxd } from "./build-graffiti-blip-txd.ts";
+import { buildHepburnDirtRoad } from "./build-hepburn-dirt-road.ts";
+import { buildHorticSkin } from "./build-hortic-skin.ts";
+import { buildHudTxd } from "./build-hud-txd.ts";
+import { buildIgnatiusSkin } from "./build-ignatius-skin.ts";
+import { buildLighthousePath } from "./build-lighthouse-path.ts";
+import { buildMarieSkin } from "./build-marie-skin.ts";
+import { buildMenuTxd, buildSingleTextureTxd, patchVanillaMenuTxd } from "./build-menu-txd.ts";
 import {
   buildNorthShoreside,
   TUNNEL_DFFS,
 } from "./build-north-shoreside.ts";
-import { EASTERN_BLEND_COLLECTIONS, HILL_TUNNEL_DFFS } from "./north-tunnels.ts";
-import { buildHudTxd } from "./build-hud-txd.ts";
-import { buildAmmunationBarricades } from "./build-ammunation-barricades.ts";
-import { buildWkwsAssets, WKWS_BILLBOARD_TXDS } from "./build-wkws-assets.ts";
-import { buildBeretta92Fs } from "./build-beretta-92fs.ts";
-import { buildChinatownAntenna } from "./build-chinatown-antenna.ts";
-import { buildHepburnDirtRoad } from "./build-hepburn-dirt-road.ts";
-import { buildLighthousePath } from "./build-lighthouse-path.ts";
-import { buildSeasonsTxd } from "./build-seasons-txd.ts";
-import { buildGraffitiAssets } from "./build-graffiti-assets.ts";
-import { buildGoblinPedAssets } from "./build-goblin-peds.ts";
-import { buildSkeletonPedAssets } from "./build-skeleton-peds.ts";
-import { buildElfPedAssets } from "./build-elf-peds.ts";
+import { buildNoodleBlipTxd } from "./build-noodle-blip-txd.ts";
 import { buildNymphPedAssets } from "./build-nymph-peds.ts";
-import { buildGangPedAssets, GANG_PED_SPECS } from "./build-gang-peds.ts";
-import { buildClothesPickupAssets } from "./build-clothes-pickup.ts";
+import { buildTxdFromPngDir } from "./build-ped-txds.ts";
+import { buildPentorSkin } from "./build-pentor-skin.ts";
+import { buildPicnicStairs } from "./build-picnic-stairs.ts";
+import { buildPreacherSkins } from "./build-preacher-skins.ts";
+import { buildReinhardtSkin } from "./build-reinhardt-skin.ts";
 import { buildSaveCdAssets } from "./build-savecd-assets.ts";
-import { buildCedarGarageDoor } from "./build-cedar-garage-door.ts";
+import { buildSeasonsTxd } from "./build-seasons-txd.ts";
+import { buildSkeletonPedAssets } from "./build-skeleton-peds.ts";
+import { buildSpeedSigns } from "./build-speed-signs.ts";
 import { buildWchospitalTxd } from "./build-wchospital-txd.ts";
-import { readBuildCache, updateBuildCache } from "./build-cache.ts";
+import { buildWkwsAssets, WKWS_BILLBOARD_TXDS } from "./build-wkws-assets.ts";
+import { checkIntegrityOrExit } from "./check-integrity.ts";
+import {
+  assembleColArchive,
+  COL_ARCHIVES,
+  type ColArchive,
+  COL_FRAGMENTS,
+  colFragmentPath,
+  parseColArchive,
+  writeColFragment,
+} from "./col-archive.ts";
+import { buildAsylumCastleAssets } from "./build-asylum-castle.ts";
+import { buildCastleRoomAssets } from "./build-eventide-castle.ts";
+import { includeTree } from "./includes.ts";
+import { say } from "./log.ts";
+import {
+  EASTERN_BLEND_COLLECTIONS,
+  HILL_TUNNEL_DFFS,
+} from "./north-tunnels.ts";
 import { currentSavegameStatus } from "./savegame-compat.ts";
 
 // Bisection / filtering arguments
@@ -512,7 +526,7 @@ await ensureDir(modStagingDir);
 
 if (!skipChecks) {
   say.heading("Pre-build: Running static & binary integrity checks...");
-  await checkIntegrityOrExit(cwd);
+  await checkIntegrityOrExit(cwd, { preBuild: true });
 } else {
   say.skip("Pre-build: Skipped integrity checks (--skip-checks)");
 }
@@ -1743,7 +1757,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     join(cwd, "data", "models", "gta3.img", "speedsign50.dff"),
     join(cwd, "data", "models", "gta3.img", "speedsign55.dff"),
     join(cwd, "data", "models", "gta3.img", "speedsign70.dff"),
-    join(cwd, "data", "models", "coll", "generic.col"),
+    colFragmentPath(cwd, "speed-signs"),
     join(cwd, "data", "maps", "generic.IDE"),
   ];
   const speedSignHash = await sha256(await Deno.readFile(speedSignsScript));
@@ -1769,7 +1783,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     await saveHash(speedSignsScript, speedSignHash);
     rebuiltSpeedSigns = true;
     say.pass(
-      "Generated speedsigns.txd, speedsign35/55.dff, generic.col, generic.IDE & portal IPLs",
+      "Generated speedsigns.txd, speedsign35/55.dff, COL fragment, generic.IDE & portal IPLs",
     );
   }
 
@@ -1778,7 +1792,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     join(cwd, "data", "maps", "landne", "LANDne.col"),
     join(cwd, "data", "models", "gta3.img", "cliffstairs.txd"),
     join(cwd, "data", "models", "gta3.img", "cliffstairs.dff"),
-    join(cwd, "data", "models", "coll", "generic.col"),
+    colFragmentPath(cwd, "cliff-access"),
     join(cwd, "data", "maps", "generic.IDE"),
     join(cwd, "data", "maps", "landne", "landne.ipl"),
   ];
@@ -1795,14 +1809,14 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     await saveHash(cliffAccessScript, cliffAccessHash);
     rebuiltCliffAccess = true;
     say.pass(
-      "Generated LANDne.col (clif1 patch), cliffstairs.txd/dff, generic.col, generic.IDE & landne.ipl",
+      "Generated LANDne.col (clif1 patch), cliffstairs.txd/dff, COL fragment, generic.IDE & landne.ipl",
     );
   }
 
   const picnicStairsScript = join(cwd, "scripts", "build-picnic-stairs.ts");
   const picnicStairsOutputs = [
     join(cwd, "data", "models", "gta3.img", "picnicstairs.dff"),
-    join(cwd, "data", "models", "coll", "generic.col"),
+    colFragmentPath(cwd, "picnic-stairs"),
     join(cwd, "data", "maps", "generic.IDE"),
     join(cwd, "data", "maps", "landne", "landne.ipl"),
   ];
@@ -1824,7 +1838,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     await saveHash(picnicStairsScript, picnicStairsHash);
     rebuiltPicnicStairs = true;
     say.pass(
-      `Generated picnicstairs.dff (${res.triCount} tris, ${res.colFaceCount} colFaces), generic.col, generic.IDE & landne.ipl`,
+      `Generated picnicstairs.dff (${res.triCount} tris, ${res.colFaceCount} colFaces), COL fragment, generic.IDE & landne.ipl`,
     );
   }
 
@@ -1929,7 +1943,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     join(cwd, "data", "models", "gta3.img", "LODnshorrd.dff"),
     join(cwd, "data", "models", "gta3.img", "wchospital.dff"),
     join(cwd, "data", "models", "gta3.img", "LODospital.dff"),
-    join(cwd, "data", "models", "coll", "generic.col"),
+    colFragmentPath(cwd, "north-shoreside"),
     join(cwd, "data", "maps", "generic.IDE"),
     join(cwd, "data", "maps", "landne", "landne.ipl"),
   ];
@@ -1998,7 +2012,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
   const cedarDoorOutputs = [
     join(cwd, "data", "models", "gta3.img", "garage7.dff"),
     join(cwd, "data", "models", "gta3.img", "cedargaragedoor.dff"),
-    join(cwd, "data", "models", "coll", "generic.col"),
+    colFragmentPath(cwd, "cedar-garage-door"),
     join(cwd, "data", "maps", "generic.IDE"),
     join(cwd, "data", "maps", "landne", "landne.ipl"),
     join(cwd, "data", "object.dat"),
@@ -2042,7 +2056,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     join(cwd, "data", "models", "gta3.img", "ammu_cluster_com.dff"),
     join(cwd, "data", "models", "gta3.img", "maindragn.txd"),
     join(cwd, "data", "models", "gta3.img", "ind_maintglas.dff"),
-    join(cwd, "data", "models", "coll", "generic.col"),
+    colFragmentPath(cwd, "ammunation-barricades"),
     join(cwd, "data", "maps", "generic.IDE"),
     join(cwd, "data", "maps", "industne", "INDUSTNE.IPL"),
     join(cwd, "data", "maps", "comnbtm", "comNbtm.ipl"),
@@ -2059,6 +2073,51 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     await saveHash(ammuScript, ammuHash);
     say.pass(
       "Generated ammuboards.txd, ammu_planks_ind.dff, ammu_cluster_com.dff, maindragn.txd, ind_maintglas.dff & IPLs",
+    );
+  }
+
+  const carlistScript = join(cwd, "scripts", "build-carlist-signs.ts");
+  const carlistOutputs = [
+    join(cwd, "data", "models", "gta3.img", "importexp.txd"),
+    join(cwd, "data", "models", "gta3.img", "carlist_com.txd"),
+    join(cwd, "data", "models", "gta3.img", "carlist_com.dff"),
+    join(cwd, "data", "models", "gta3.img", "carlist_ind.txd"),
+    join(cwd, "data", "models", "gta3.img", "carlist_ind.dff"),
+    colFragmentPath(cwd, "carlist-signs"),
+    join(cwd, "data", "maps", "generic.IDE"),
+    join(cwd, "data", "maps", "comnbtm", "comNbtm.ipl"),
+    join(cwd, "data", "maps", "industne", "INDUSTNE.IPL"),
+  ];
+  const carlistHash = await sha256(await Deno.readFile(carlistScript));
+  let carlistMissingInMaps = false;
+  try {
+    const ideTxt = await Deno.readTextFile(join(cwd, "data", "maps", "generic.IDE"));
+    const comNbtmTxt = await Deno.readTextFile(join(cwd, "data", "maps", "comnbtm", "comNbtm.ipl"));
+    const industNeTxt = await Deno.readTextFile(join(cwd, "data", "maps", "industne", "INDUSTNE.IPL"));
+    if (
+      !ideTxt.includes("carlist_com") ||
+      !ideTxt.includes("carlist_ind") ||
+      !comNbtmTxt.includes("carlist_com") ||
+      !industNeTxt.includes("carlist_ind")
+    ) {
+      carlistMissingInMaps = true;
+    }
+  } catch {
+    carlistMissingInMaps = true;
+  }
+  if (
+    forceArg ||
+    rebuiltSpeedSigns ||
+    rebuiltNorthShoreside ||
+    carlistMissingInMaps ||
+    !(await allExist(carlistOutputs)) ||
+    hashCache[carlistScript] !== carlistHash
+  ) {
+    say.heading("Generating Import/Export vehicle-list signs (Portland, Staunton & Shoreside)...");
+    const res = await buildCarlistSigns(cwd);
+    await saveHash(carlistScript, carlistHash);
+    say.pass(
+      `Generated importexp.txd (${res.importexpBytes} B), carlist_com (${res.carlistComTxdBytes}/${res.carlistComDffBytes} B) & carlist_ind (${res.carlistIndTxdBytes}/${res.carlistIndDffBytes} B)`,
     );
   }
 
@@ -2094,7 +2153,7 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     join(cwd, "data", "models", "gta3.img", "fishstall4_chr.dff"),
     join(cwd, "data", "models", "gta3.img", "fishstall4_des.dff"),
     join(cwd, "data", "models", "coll", "indust.col"),
-    join(cwd, "data", "models", "coll", "generic.col"),
+    colFragmentPath(cwd, "charred-chinatown"),
     join(cwd, "data", "maps", "industsw", "industsw.ide"),
     join(cwd, "data", "maps", "generic.IDE"),
   ];
@@ -2111,19 +2170,6 @@ if (shouldRun(17, "map") || shouldRun(19, "models")) {
     say.pass(
       "Generated china2chr.txd, fishm_chr.txd, chn_awning_chr/fishstall*_chr/des.dff, COLs & IDEs",
     );
-  }
-
-  const industColScript = join(cwd, "scripts", "build-indust-col-fixes.ts");
-  const industColHash = await sha256(await Deno.readFile(industColScript));
-  if (
-    forceArg ||
-    rebuiltSpeedSigns ||
-    hashCache[industColScript] !== industColHash
-  ) {
-    say.heading("Applying indust.col collision fixes...");
-    await buildIndustColFixes(cwd);
-    await saveHash(industColScript, industColHash);
-    say.pass("Patched indhibuild9 slanted steel roof collision in indust.col");
   }
 
   const hepburnRoadScript = join(cwd, "scripts", "build-hepburn-dirt-road.ts");
@@ -2243,6 +2289,57 @@ if (shouldRun(18, "handling")) {
       );
       say.done(`  Packaged modloader/${modName}/data/${fileName}`);
     }
+  }
+}
+
+// data/models/coll/*.col are build artifacts. Run any collision generator whose fragment is
+// missing (the castle builders have no other step, so also on script change), then assemble them.
+{
+  // The castle builders also place their models in the map when run by hand; the build wants only collision.
+  /**
+   * @remarks Generators never read the assembled archives, so their run order does not affect collision.
+   * A partial build (`--step`, `--only`) still runs any generator whose fragment is missing.
+   */
+  const writeCastleFragment = async (name: string, built: ReturnType<typeof buildCastleRoomAssets>) => {
+    const col = (await built).find((a) => a.filename.endsWith(".col"))!;
+    await writeColFragment(cwd, name, parseColArchive(col.bytes).map((e) => e.bytes));
+  };
+  const colBuilders: Record<(typeof COL_FRAGMENTS)[number], () => Promise<unknown>> = {
+    "ammunation-barricades": () => buildAmmunationBarricades(cwd),
+    "asylum-castle": () => writeCastleFragment("asylum-castle", buildAsylumCastleAssets({})),
+    "carlist-signs": () => buildCarlistSigns(cwd),
+    "cedar-garage-door": () => buildCedarGarageDoor(cwd),
+    "charred-chinatown": () => buildCharredChinatown(cwd),
+    "cliff-access": () => buildCliffAccess(cwd),
+    "clothes-pickup": () => buildClothesPickupAssets(cwd),
+    "eventide-castle": () => writeCastleFragment("eventide-castle", buildCastleRoomAssets({})),
+    "graffiti-assets": () => buildGraffitiAssets(cwd),
+    "north-shoreside": () => buildNorthShoreside(cwd),
+    "picnic-stairs": () => buildPicnicStairs(cwd),
+    "savecd-assets": () => buildSaveCdAssets(cwd),
+    "speed-signs": () => buildSpeedSigns(cwd),
+  };
+  for (const name of COL_FRAGMENTS) {
+    const script = join(cwd, "scripts", `build-${name}.ts`);
+    const hash = await sha256(await Deno.readFile(script));
+    const isCastle = name === "eventide-castle" || name === "asylum-castle";
+    if (
+      !(await allExist([colFragmentPath(cwd, name)])) ||
+      (isCastle && (forceArg || hashCache[script] !== hash))
+    ) {
+      say.heading(`Generating ${name} collision fragment...`);
+      await colBuilders[name]();
+      if (isCastle) await saveHash(script, hash);
+    }
+  }
+  const gta3Dir = Deno.env.get("GTA3");
+  if (!gta3Dir) {
+    say.error("GTA3 is not set in .env; cannot assemble the COL archives");
+    Deno.exit(1);
+  }
+  for (const archive of Object.keys(COL_ARCHIVES) as ColArchive[]) {
+    const entryCount = await assembleColArchive(cwd, gta3Dir, archive);
+    say.pass(`Assembled data/models/coll/${archive}.col (${entryCount} entries)`);
   }
 }
 
@@ -2924,7 +3021,18 @@ if (shouldRun(31, "pistoldriveby")) {
   say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
 }
 
-// Step 32: Optional In-Game TestHarness ASI Plugin (--test-harness only)
+// Step 32: CarSigns ASI Plugin (dynamic red-ink strikethroughs on Import/Export signs)
+if (shouldRun(32, "carsigns")) {
+  say.heading("Step 32 (carsigns): Compiling CarSigns.asi...");
+  const asiInput = join(cwd, "plugins", "CarSigns", "CarSigns.cpp");
+  const asiOutput = join(cwd, "plugins", "CarSigns", "CarSigns.asi");
+  await compileAsiIfChanged(asiInput, asiOutput, join(stagingDir, "obj"));
+
+  await Deno.copyFile(asiOutput, join(modStagingDir, basename(asiOutput)));
+  say.done(`  Packaged modloader/${modName}/${basename(asiOutput)}`);
+}
+
+// Step 33: Optional In-Game TestHarness ASI Plugin (--test-harness only)
 if (testHarnessArg) {
   say.heading("Step 32 (testharness): Compiling TestHarness.asi...");
   const asiInput = join(cwd, "plugins", "TestHarness", "TestHarness.cpp");

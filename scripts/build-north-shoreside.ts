@@ -6,6 +6,7 @@
  * County terrain, cleaned tunnels, I-287 + spur roads, and Westchester Hospital.
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { dirname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd } from "./build-menu-txd.ts";
@@ -2092,33 +2093,6 @@ function verifySeamsAndGeometry(
   routes.verifyRoutes(grassWorldTris, field);
 }
 
-function mergeIntoGenericCol(
-  existingBytes: Uint8Array,
-  entriesToReplace: Map<string, Uint8Array>,
-): Uint8Array {
-  const dv = new DataView(
-    existingBytes.buffer,
-    existingBytes.byteOffset,
-    existingBytes.byteLength,
-  );
-  const kept: Uint8Array[] = [];
-  let p = 0;
-  while (p + 8 <= existingBytes.length) {
-    const sz = dv.getUint32(p + 4, true);
-    const name = dec
-      .decode(existingBytes.subarray(p + 8, p + 30))
-      .replace(/\0.*/, "")
-      .toLowerCase();
-    const total = 8 + sz;
-    if (!entriesToReplace.has(name)) {
-      kept.push(existingBytes.subarray(p, p + total));
-    }
-    p += total;
-  }
-  for (const entry of entriesToReplace.values()) kept.push(entry);
-  return concat(kept);
-}
-
 function patchSectionLines(
   text: string,
   sectionName: string,
@@ -2166,6 +2140,10 @@ const TUNNEL_NAMES = new Set(
   TUNNEL_DFFS.map((f) => f.slice(0, -4).toLowerCase()),
 );
 
+/**
+ * @remarks Writes every entry it owns to one COL fragment. A name that another generator or a
+ * hand-authored file also defines fails the assembly.
+ */
 export async function buildNorthShoreside(repoDir: string): Promise<{
   patchedChunks: number;
   removedWalls: number;
@@ -3412,33 +3390,7 @@ export async function buildNorthShoreside(repoDir: string): Promise<{
     await makeGuideSignDff("nshore_signne", "sign_albany", 3199);
   }
 
-  const genericColPath = join(modelsCollDir, "generic.col");
-  const baseGenericCol = (await fileExists(genericColPath))
-    ? await Deno.readFile(genericColPath)
-    : await Deno.readFile(join(gta3Dir, "models", "coll", "generic.col"));
-  const dvTmp = new DataView(
-    baseGenericCol.buffer,
-    baseGenericCol.byteOffset,
-    baseGenericCol.byteLength,
-  );
-  const keptClean: Uint8Array[] = [];
-  let cp = 0;
-  while (cp + 8 <= baseGenericCol.length) {
-    const sz = dvTmp.getUint32(cp + 4, true);
-    const total = 8 + sz;
-    const nm = dec
-      .decode(baseGenericCol.subarray(cp + 8, cp + 30))
-      .replace(/\0.*/, "")
-      .toLowerCase();
-    if (nm !== "wc_hospital" && nm !== "lodwc_hosp") {
-      keptClean.push(baseGenericCol.subarray(cp, cp + total));
-    }
-    cp += total;
-  }
-  await Deno.writeFile(
-    genericColPath,
-    mergeIntoGenericCol(concat(keptClean), colMap),
-  );
+  await writeColFragment(repoDir, "north-shoreside", colMap.values());
 
   // 5. Patch generic.IDE (bump wchospital drawDist to 299)
   const idePath = join(repoDir, "data", "maps", "generic.IDE");

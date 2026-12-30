@@ -14,13 +14,13 @@
  *  - 7 bridge/tunnel approach IPLs in data/maps/ (curb-side 55 / 35 signs)
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { dirname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd } from "./build-menu-txd.ts";
 
 const RW_VER = 0x0800ffff;
 const enc = new TextEncoder();
-const dec = new TextDecoder();
 
 function u32(val: number): Uint8Array {
   const b = new Uint8Array(4);
@@ -743,35 +743,6 @@ function buildSignColEntry(modelName: string, modelId: number): Uint8Array {
   return out;
 }
 
-function mergeIntoGenericCol(
-  existingBytes: Uint8Array,
-  entriesToReplace: Map<string, Uint8Array>,
-): Uint8Array {
-  const dv = new DataView(
-    existingBytes.buffer,
-    existingBytes.byteOffset,
-    existingBytes.byteLength,
-  );
-  const kept: Uint8Array[] = [];
-  let p = 0;
-  while (p + 8 <= existingBytes.length) {
-    const sz = dv.getUint32(p + 4, true);
-    const name = dec
-      .decode(existingBytes.subarray(p + 8, p + 30))
-      .replace(/\0.*/, "")
-      .toLowerCase();
-    const total = 8 + sz;
-    if (!entriesToReplace.has(name)) {
-      kept.push(existingBytes.subarray(p, p + total));
-    }
-    p += total;
-  }
-  for (const entry of entriesToReplace.values()) {
-    kept.push(entry);
-  }
-  return concat(kept);
-}
-
 // ============================================================================
 // Portal IPL Placements (COL-verified ground Z + 1.56m sign center height)
 // Two-lane / divided bridge approaches stay 55 MPH; genuine 35 <-> 55 portals
@@ -905,21 +876,11 @@ export async function buildSpeedSigns(repoDir: string): Promise<void> {
     );
   }
 
-  // 3. Merge speedsign* COLL into data/models/coll/generic.col
-  const genericColPath = join(modelsCollDir, "generic.col");
-  let baseCol: Uint8Array;
-  try {
-    baseCol = await Deno.readFile(genericColPath);
-  } catch {
-    baseCol = await Deno.readFile(
-      join(gta3Dir, "models", "coll", "generic.col"),
-    );
-  }
+  // 3. speedsign* COLL
   const colReplacements = new Map<string, Uint8Array>(
     signSpecs.map((s) => [s.model, buildSignColEntry(s.model, s.id)]),
   );
-  const updatedCol = mergeIntoGenericCol(baseCol, colReplacements);
-  await Deno.writeFile(genericColPath, updatedCol);
+  await writeColFragment(repoDir, "speed-signs", colReplacements.values());
 
   // 4. Register IDs in data/maps/generic.IDE
   const idePath = join(repoDir, "data", "maps", "generic.IDE");

@@ -7,6 +7,7 @@
  *  - data/maps/generic.IDE            (registers ID 3264: savecd)
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { join } from "https://deno.land/std@0.224.0/path/mod.ts";
 
 export const SAVECD_MODEL_ID = 3264;
@@ -292,28 +293,8 @@ function buildSaveCdColEntry(modelName = "savecd", modelId = SAVECD_MODEL_ID): U
   return out;
 }
 
-async function ensureGenericColEntry(cwd: string) {
-  const colPath = join(cwd, "data", "models", "coll", "generic.col");
-  const raw = await Deno.readFile(colPath);
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const dec = new TextDecoder();
-  const kept: Uint8Array[] = [];
-  let off = 0;
-  while (off + 8 <= raw.length) {
-    const fourcc = dec.decode(raw.subarray(off, off + 4));
-    const size = dv.getUint32(off + 4, true);
-    const total = 8 + size;
-    if (fourcc !== "COLL" || off + total > raw.length) break;
-    const nameBytes = raw.subarray(off + 8, off + 30);
-    const nul = nameBytes.indexOf(0);
-    const name = dec.decode(nul >= 0 ? nameBytes.subarray(0, nul) : nameBytes).toLowerCase();
-    if (name !== "savecd") {
-      kept.push(raw.subarray(off, off + total));
-    }
-    off += total;
-  }
-  kept.push(buildSaveCdColEntry("savecd", SAVECD_MODEL_ID));
-  await Deno.writeFile(colPath, concat(kept));
+async function writeColEntries(cwd: string) {
+  await writeColFragment(cwd, "savecd-assets", [buildSaveCdColEntry("savecd", SAVECD_MODEL_ID)]);
 }
 
 export async function buildSaveCdAssets(cwd: string) {
@@ -321,7 +302,7 @@ export async function buildSaveCdAssets(cwd: string) {
   await Deno.mkdir(imgDir, { recursive: true });
   await Deno.writeFile(join(imgDir, "savecd.txd"), buildSaveCdTxd("savecd"));
   await Deno.writeFile(join(imgDir, "savecd.dff"), buildSaveCdDff("savecd"));
-  await ensureGenericColEntry(cwd);
+  await writeColEntries(cwd);
 
   const idePath = join(cwd, "data", "maps", "generic.IDE");
   let ide = await Deno.readTextFile(idePath);

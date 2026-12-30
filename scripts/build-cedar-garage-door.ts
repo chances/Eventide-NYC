@@ -14,6 +14,7 @@
  *   - Places cedargaragedoor in data/maps/landne/landne.ipl flush in the right bay.
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { dirname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 
@@ -595,35 +596,6 @@ function buildCedarDoorColEntry(): Uint8Array {
   return out;
 }
 
-function mergeIntoGenericCol(
-  existingBytes: Uint8Array,
-  entriesToReplace: Map<string, Uint8Array>,
-): Uint8Array {
-  const dv = new DataView(
-    existingBytes.buffer,
-    existingBytes.byteOffset,
-    existingBytes.byteLength,
-  );
-  const kept: Uint8Array[] = [];
-  let p = 0;
-  while (p + 8 <= existingBytes.length) {
-    const sz = dv.getUint32(p + 4, true);
-    const name = dec
-      .decode(existingBytes.subarray(p + 8, p + 30))
-      .replace(/\0.*/, "")
-      .toLowerCase();
-    const total = 8 + sz;
-    if (!entriesToReplace.has(name)) {
-      kept.push(existingBytes.subarray(p, p + total));
-    }
-    p += total;
-  }
-  for (const entry of entriesToReplace.values()) {
-    kept.push(entry);
-  }
-  return concat(kept);
-}
-
 function patchSectionLines(
   text: string,
   sectionName: string,
@@ -687,17 +659,7 @@ export async function buildCedarGarageDoor(repoDir: string): Promise<{
   const doorDff = buildCedarDoorDffFromVanilla(vanillaDoor4);
   await Deno.writeFile(join(modelsImgDir, "cedargaragedoor.dff"), doorDff);
 
-  const genericColPath = join(modelsCollDir, "generic.col");
-  const baseCol = (await fileExists(genericColPath))
-    ? await Deno.readFile(genericColPath)
-    : await Deno.readFile(join(gta3Dir, "models", "coll", "generic.col"));
-  await Deno.writeFile(
-    genericColPath,
-    mergeIntoGenericCol(
-      baseCol,
-      new Map([["cedargaragedoor", buildCedarDoorColEntry()]]),
-    ),
-  );
+  await writeColFragment(repoDir, "cedar-garage-door", [buildCedarDoorColEntry()]);
 
   const idePath = join(repoDir, "data", "maps", "generic.IDE");
   await ensureDir(dirname(idePath));

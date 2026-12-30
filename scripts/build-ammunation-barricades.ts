@@ -13,6 +13,7 @@
  *  - data/maps/comnbtm/comNbtm.ipl           (places 1270 at Staunton Ammu-Nation doorway)
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { dirname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd } from "./build-menu-txd.ts";
@@ -1866,35 +1867,6 @@ function buildSolidBoxColEntry(
   return out;
 }
 
-function mergeIntoGenericCol(
-  existingBytes: Uint8Array,
-  entriesToReplace: Map<string, Uint8Array>,
-): Uint8Array {
-  const dv = new DataView(
-    existingBytes.buffer,
-    existingBytes.byteOffset,
-    existingBytes.byteLength,
-  );
-  const kept: Uint8Array[] = [];
-  let p = 0;
-  while (p + 8 <= existingBytes.length) {
-    const sz = dv.getUint32(p + 4, true);
-    const name = dec
-      .decode(existingBytes.subarray(p + 8, p + 30))
-      .replace(/\0.*/, "")
-      .toLowerCase();
-    const total = 8 + sz;
-    if (!entriesToReplace.has(name)) {
-      kept.push(existingBytes.subarray(p, p + total));
-    }
-    p += total;
-  }
-  for (const entry of entriesToReplace.values()) {
-    kept.push(entry);
-  }
-  return concat(kept);
-}
-
 // ============================================================================
 // 8. IDE & IPL Patching Helpers
 // ============================================================================
@@ -2014,16 +1986,7 @@ export async function buildAmmunationBarricades(
     buildSmashedGlassDff(holes),
   );
 
-  // 4. Merge solid doorway COL entries into data/models/coll/generic.col
-  const genericColPath = join(modelsCollDir, "generic.col");
-  let baseCol: Uint8Array;
-  try {
-    baseCol = await Deno.readFile(genericColPath);
-  } catch {
-    baseCol = await Deno.readFile(
-      join(gta3Dir, "models", "coll", "generic.col"),
-    );
-  }
+  // 4. Solid doorway COL entries
   const colReplacements = new Map<string, Uint8Array>([
     [
       "ammu_planks_ind",
@@ -2046,10 +2009,7 @@ export async function buildAmmunationBarricades(
       ),
     ],
   ]);
-  await Deno.writeFile(
-    genericColPath,
-    mergeIntoGenericCol(baseCol, colReplacements),
-  );
+  await writeColFragment(repoDir, "ammunation-barricades", colReplacements.values());
 
   // 5. Register IDs 1269 & 1270 in data/maps/generic.IDE
   const idePath = join(repoDir, "data", "maps", "generic.IDE");

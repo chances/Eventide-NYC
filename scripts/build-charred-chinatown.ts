@@ -9,12 +9,12 @@
  *  - data/models/gta3.img/fishstall3_chr.dff   (ID 3210)
  *  - data/models/gta3.img/fishstall4_chr.dff   (ID 3211)
  *  - data/models/gta3.img/fishstall4_des.dff   (ID 3212 - collapsed/destroyed stall)
- *  - data/models/coll/indust.col               (idempotent COLL entry for chn_awning_chr)
  *  - data/models/coll/generic.col              (idempotent COLL entries for 3210..3212)
  *  - data/maps/industsw/industsw.ide           (registers 3209)
  *  - data/maps/generic.IDE                     (registers 3210..3212)
  */
 
+import { parseColArchive, writeColFragment } from "./col-archive.ts";
 import { join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd, type TxdTextureInput } from "./build-menu-txd.ts";
@@ -413,62 +413,23 @@ function transformDff(
   return buf;
 }
 
-function upsertColEntry(
-  colPath: string,
-  baseColPath: string,
+/**
+ * Clones one COL entry from `sourceColPath` under a new model name and ID.
+ *
+ * @remarks Shapes come from the game's `generic.col` and the repo's `industSW.col`, never from
+ * an assembled archive.
+ */
+function cloneColEntry(
+  sourceColPath: string,
   sourceModelName: string,
   newModelName: string,
   newModelId: number,
   flattenZ?: number,
-  sourceColPath?: string,
-) {
-  const raw = Deno.readFileSync(
-    (() => {
-      try {
-        Deno.statSync(colPath);
-        return colPath;
-      } catch {
-        return baseColPath;
-      }
-    })(),
-  );
-  const srcRaw = sourceColPath ? Deno.readFileSync(sourceColPath) : raw;
-  const srcDv = new DataView(srcRaw.buffer, srcRaw.byteOffset, srcRaw.byteLength);
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const entries: Uint8Array[] = [];
-  let sourceChunk: Uint8Array | null = null;
-  if (sourceColPath) {
-    let soff = 0;
-    while (soff + 8 <= srcRaw.length) {
-      const fourcc = dec.decode(srcRaw.subarray(soff, soff + 4));
-      if (fourcc !== "COLL") break;
-      const size = srcDv.getUint32(soff + 4, true);
-      const chunk = srcRaw.subarray(soff, soff + 8 + size);
-      const name = dec.decode(chunk.subarray(8, 30)).split("\0")[0].toLowerCase();
-      if (name === sourceModelName.toLowerCase()) {
-        sourceChunk = chunk.slice();
-        break;
-      }
-      soff += 8 + size;
-    }
-  }
-  let off = 0;
-  while (off + 8 <= raw.length) {
-    const fourcc = dec.decode(raw.subarray(off, off + 4));
-    if (fourcc !== "COLL") break;
-    const size = dv.getUint32(off + 4, true);
-    const chunk = raw.subarray(off, off + 8 + size);
-    const name = dec.decode(chunk.subarray(8, 30)).split("\0")[0].toLowerCase();
-    if (!sourceChunk && name === sourceModelName.toLowerCase()) {
-      sourceChunk = chunk.slice();
-    }
-    if (name !== newModelName.toLowerCase()) {
-      entries.push(chunk);
-    }
-    off += 8 + size;
-  }
+): Uint8Array {
+  const srcRaw = Deno.readFileSync(sourceColPath);
+  const sourceChunk = parseColArchive(srcRaw).find((e) => e.name === sourceModelName.toLowerCase())?.bytes;
   if (!sourceChunk) {
-    throw new Error(`COL entry ${sourceModelName} not found in ${baseColPath}`);
+    throw new Error(`COL entry ${sourceModelName} not found in ${sourceColPath}`);
   }
   const cloned = sourceChunk.slice();
   cloned.fill(0, 8, 30);
@@ -494,18 +455,7 @@ function upsertColEntry(
       p += 12;
     }
   }
-  entries.push(cloned);
-
-  const total = entries.reduce((a, b) => a + b.length, 0);
-  const out = new Uint8Array(total);
-  let pos = 0;
-  for (const e of entries) {
-    out.set(e, pos);
-    pos += e.length;
-  }
-  const tmpPath = `${colPath}.tmp`;
-  Deno.writeFileSync(tmpPath, out);
-  Deno.renameSync(tmpPath, colPath);
+  return cloned;
 }
 
 function upsertIdeEntry(idePath: string, id: number, line: string) {
@@ -595,22 +545,15 @@ export async function buildCharredChinatown(repoDir = Deno.cwd()) {
     transformDff(stall4Dff, { darkenPrelit: 0.30, collapseStall: true }),
   );
 
-  // 3. COL entries (IDs 3250..3253 in generic.col, which is loaded by GTA3.DAT)
+  // 3. COL entries (IDs 3250..3253), cloned from existing shapes
   const baseGenericCol = join(gta3Dir, "models", "coll", "generic.col");
-  const outGenericCol = join(outCollDir, "generic.col");
   const industSwCol = join(repoDir, "data", "maps", "industsw", "industSW.col");
-  upsertColEntry(
-    outGenericCol,
-    baseGenericCol,
-    "new_chinaawning",
-    "chn_awning_chr",
-    3253,
-    undefined,
-    industSwCol,
-  );
-  upsertColEntry(outGenericCol, baseGenericCol, "fishstall03", "fishstall3_chr", 3250);
-  upsertColEntry(outGenericCol, baseGenericCol, "fishstall04", "fishstall4_chr", 3251);
-  upsertColEntry(outGenericCol, baseGenericCol, "fishstall04", "fishstall4_des", 3252, 0.25);
+  await writeColFragment(repoDir, "charred-chinatown", [
+    cloneColEntry(industSwCol, "new_chinaawning", "chn_awning_chr", 3253),
+    cloneColEntry(baseGenericCol, "fishstall03", "fishstall3_chr", 3250),
+    cloneColEntry(baseGenericCol, "fishstall04", "fishstall4_chr", 3251),
+    cloneColEntry(baseGenericCol, "fishstall04", "fishstall4_des", 3252, 0.25),
+  ]);
 
   // 4. IDE entries (all four registered in generic.IDE)
     const industswIde = join(repoDir, "data", "maps", "industsw", "industsw.ide");

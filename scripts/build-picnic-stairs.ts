@@ -11,6 +11,7 @@
  *   - data/maps/landne/landne.ipl           (places picnicstairs at (-256.00, 310.00, 40.00))
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { dirname, join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 
@@ -1969,38 +1970,6 @@ function buildSwitchbackAssets(clif12: ColMesh): {
   };
 }
 
-// ============================================================================
-// Shared Merge / Section Helpers
-// ============================================================================
-function mergeIntoGenericCol(
-  existingBytes: Uint8Array,
-  entriesToReplace: Map<string, Uint8Array>,
-): Uint8Array {
-  const dv = new DataView(
-    existingBytes.buffer,
-    existingBytes.byteOffset,
-    existingBytes.byteLength,
-  );
-  const kept: Uint8Array[] = [];
-  let p = 0;
-  while (p + 8 <= existingBytes.length) {
-    const sz = dv.getUint32(p + 4, true);
-    const name = dec
-      .decode(existingBytes.subarray(p + 8, p + 30))
-      .replace(/\0.*/, "")
-      .toLowerCase();
-    const total = 8 + sz;
-    if (!entriesToReplace.has(name)) {
-      kept.push(existingBytes.subarray(p, p + total));
-    }
-    p += total;
-  }
-  for (const entry of entriesToReplace.values()) {
-    kept.push(entry);
-  }
-  return concat(kept);
-}
-
 function patchSectionLines(
   text: string,
   sectionName: string,
@@ -2056,14 +2025,7 @@ export async function buildPicnicStairs(repoDir: string): Promise<{
 
   await Deno.writeFile(join(modelsImgDir, "picnicstairs.dff"), dff);
 
-  const genericColPath = join(modelsCollDir, "generic.col");
-  const baseCol = (await fileExists(genericColPath))
-    ? await Deno.readFile(genericColPath)
-    : await Deno.readFile(join(gta3Dir, "models", "coll", "generic.col"));
-  await Deno.writeFile(
-    genericColPath,
-    mergeIntoGenericCol(baseCol, new Map([["picnicstairs", colEntry]])),
-  );
+  await writeColFragment(repoDir, "picnic-stairs", [colEntry]);
 
   const idePath = join(repoDir, "data", "maps", "generic.IDE");
   await ensureDir(dirname(idePath));

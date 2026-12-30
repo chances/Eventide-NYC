@@ -8,10 +8,11 @@
  *  - data/models/coll/generic.col (no-collision pickup entry)
  */
 
+import { writeColFragment } from "./col-archive.ts";
 import { join } from "@std/path";
 import { ensureDir } from "@std/fs/ensure-dir";
 import { buildRw33Txd } from "./build-menu-txd.ts";
-import { concat, dec, enc, f32s, rwChunk, u32 } from "./ns/core.ts";
+import { concat, enc, f32s, rwChunk, u32 } from "./ns/core.ts";
 
 export const CLOTHES_PICKUP_MODEL_ID = 3275;
 export const TONI_PICKUP_MODEL_ID = 3276;
@@ -281,29 +282,7 @@ async function ensureGenericIdeAndCol(cwd: string) {
     await Deno.writeTextFile(idePath, lines.join("\r\n"));
   }
 
-  const colPath = join(cwd, "data", "models", "coll", "generic.col");
-  const raw = await Deno.readFile(colPath);
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const names = new Set(PICKUP_MODELS.map((m) => m.name));
-  const kept: Uint8Array[] = [];
-  let off = 0;
-  while (off + 8 <= raw.length) {
-    const fourcc = dec.decode(raw.subarray(off, off + 4));
-    const size = dv.getUint32(off + 4, true);
-    const total = 8 + size;
-    if (fourcc !== "COLL" || off + total > raw.length) break;
-    const nameBytes = raw.subarray(off + 8, off + 30);
-    const nul = nameBytes.indexOf(0);
-    const name = dec.decode(nul >= 0 ? nameBytes.subarray(0, nul) : nameBytes).toLowerCase();
-    if (!names.has(name)) {
-      kept.push(raw.subarray(off, off + total));
-    }
-    off += total;
-  }
-  for (const m of PICKUP_MODELS) {
-    kept.push(buildClothesColEntry(m.name, m.id));
-  }
-  await Deno.writeFile(colPath, concat(kept));
+  await writeColFragment(cwd, "clothes-pickup", PICKUP_MODELS.map((m) => buildClothesColEntry(m.name, m.id)));
 }
 
 export async function buildClothesPickupAssets(cwd: string) {
