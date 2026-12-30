@@ -15,6 +15,7 @@
 import { ensureDir } from "@std/fs/ensure-dir";
 import { basename, dirname, extname, join } from "@std/path";
 import { applyAnnotations } from "./apply-annotations.ts";
+import { sortIplFiles } from "./sort-ipl.ts";
 import { buildAmmunationBarricades } from "./build-ammunation-barricades.ts";
 import { buildBeretta92Fs } from "./build-beretta-92fs.ts";
 import { buildBusBlipTxd } from "./build-bus-blip-txd.ts";
@@ -2272,6 +2273,11 @@ if (shouldRun(17, "map")) {
   for (const id of annotated.resolved) say.done(`  Resolved annotation ${id}`);
   for (const warning of annotated.warnings) {
     console.warn(`Annotation not applied: ${warning}`);
+  }
+
+  // Last, because generators and the mapper append their placements
+  for (const file of await sortIplFiles(mapsSrcDir)) {
+    say.done(`  Sorted data/maps/${file} by id`);
   }
 
   if (await allExist([mapsSrcDir])) {
