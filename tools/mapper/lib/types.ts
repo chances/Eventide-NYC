@@ -193,6 +193,10 @@ export interface AnnotationCarPath {
   point: Vec3;
 }
 
+/**
+ * @remarks `scripts/apply-annotations.ts` applies `changes` to data/maps during
+ * the build and sets `status` to "resolved". It keeps applying resolved ones.
+ */
 export interface AnnotationItem {
   id: string;
   title: string;

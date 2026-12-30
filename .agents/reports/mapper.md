@@ -27,6 +27,7 @@ Built a standalone Fresh 2.x and Three.js WebGPU visual map inspection workbench
 
 > [!IMPORTANT]
 > The workbench is strictly read-only against game and repository map assets. Only user-created bookmarks write to [annotations.json](file:///C:/Users/chances/Documents/GTA%203/Projects/The%20Eventide%20in%20NYC/tools/mapper/annotations.json), preserving savegame compatibility and leaving `main.scm` and `$GTA3` untouched.
+> `deno task build` applies annotation `changes` to `data/maps/` IPLs and marks them resolved (`scripts/apply-annotations.ts`).
 
 ## System Architecture
 

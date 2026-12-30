@@ -14,6 +14,7 @@
 
 import { ensureDir } from "@std/fs/ensure-dir";
 import { basename, dirname, extname, join } from "@std/path";
+import { applyAnnotations } from "./apply-annotations.ts";
 import { buildAmmunationBarricades } from "./build-ammunation-barricades.ts";
 import { buildBeretta92Fs } from "./build-beretta-92fs.ts";
 import { buildBusBlipTxd } from "./build-bus-blip-txd.ts";
@@ -2251,6 +2252,23 @@ if (shouldRun(19, "models")) {
 // Step 17: Custom Map Overrides (IPL/IDE/COL)
 if (shouldRun(17, "map")) {
   const mapsSrcDir = join(cwd, "data", "maps");
+
+  // After every generator, so a rebuilt IPL gets the mapper's changes again
+  const gta3Dir = Deno.env.get("GTA3");
+  if (!gta3Dir) throw new Error("GTA3 is not set in .env");
+  const annotated = await applyAnnotations({
+    annotationsPath: join(cwd, "tools", "mapper", "annotations.json"),
+    mapsDir: mapsSrcDir,
+    gameMapsDir: join(gta3Dir, "data", "maps"),
+  });
+  for (const file of annotated.written) {
+    say.done(`  Applied mapper changes to data/maps/${file}`);
+  }
+  for (const id of annotated.resolved) say.done(`  Resolved annotation ${id}`);
+  for (const warning of annotated.warnings) {
+    console.warn(`Annotation not applied: ${warning}`);
+  }
+
   if (await allExist([mapsSrcDir])) {
     say.heading("Step 17 (map): Packaging custom map overrides...");
     await copyFollowingSymlinks(
