@@ -306,6 +306,7 @@ async function compileAsiIfChanged(
   objDir: string,
   extraLibs: string[] = ["user32.lib"],
   extraDepPaths: string[] = [],
+  defines: string[] = [],
 ) {
   const sharedDebugHeader = join(cwd, "plugins", "common", "DebugWatchpoint.h");
   const depList = [sourcePath, ...extraDepPaths];
@@ -318,7 +319,9 @@ async function compileAsiIfChanged(
     ),
   );
   const hash = await sha256(
-    `debug=${debugBuild ? 1 : 0}\n` + depParts.join("\n"),
+    `debug=${debugBuild ? 1 : 0}\n` +
+      defines.map((d) => `define=${d}\n`).join("") +
+      depParts.join("\n"),
   );
   if (
     !forceArg &&
@@ -356,6 +359,7 @@ async function compileAsiIfChanged(
     "/W4",
     "/WX",
     ...(debugBuild ? ["/DEVENTIDE_DEBUG=1"] : []),
+    ...defines.map((d) => `/D${d}`),
     ...toolchain.includes.map((dir) => `/I${dir}`),
     sourcePath,
     `/Fe:${outputPath}`,

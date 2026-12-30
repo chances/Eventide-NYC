@@ -3,6 +3,10 @@
 {$USE CLEO}
 {$INCLUDE ../utils/globals.txt}
 {$INCLUDE ../utils/act3_globals.txt}
+// `/` debug mode: hide this contact's blip and marker while it is on.
+// scripts/blip-table.ts (GATES) lists the exact gate conditions.
+Alloc($ShoresideTestUnlock, 5224)
+
 nop
 
 script_name 'PHIL'
@@ -43,6 +47,7 @@ while true
         $BarrierCOM == 1
         $PhilMissionDone >= 3
         $OnPhilMission == 1
+        $ShoresideTestUnlock == 1
     then
         if not $PhilBlip == 0
         then

@@ -18,12 +18,14 @@ Alloc($SprayBlipRES, 4996)
 Alloc($PortlandIdahoGen, 5245)
 Alloc($PortlandChinatownBribeCreated, 5267)
 Alloc($LighthouseDockSpeederGen, 5268)
+Alloc($HorticMissionDone, 4911)
 
 nop
 
 script_name 'WORLD'
 
 int HealthTmp = 0
+int ContactsHidden = 0
 int TunnelRoadsOff = 0
 int NoodleCool = 0
 int DamSphereRES = 0
@@ -33,7 +35,6 @@ int SprayCarHP = 0
 int TunnelPlugObj = 0
 int TunnelPlugHelpShown = 0
 int TunnelPlugDisabled = 0
-int CallahanTestUnlock = 0
 int WeatherReleasedCOM = 0
 float PlayerX = 0.0
 float PlayerY = 0.0
@@ -130,38 +131,36 @@ while true
                 Pad.IsKeyPressed(KeyCode.Oem2)
                 Pad.TestCheat("TESTING")
             then
-                if or
-                    $BarrierIND == 1
-                    $BarrierCOM == 1
+                // Bridges the story opened ($BleedMissionDone, $HorticMissionDone >= 3)
+                // stay open on `/` off. The test reads saved mission progress, so it
+                // holds even if $ShoresideTestUnlock does not survive a save reload.
+                // `/` never writes mission progress.
+                // `/` on = completed game; off = back to what the story has opened
+                if $ShoresideTestUnlock == 1
                 then
-                    if $BarrierIND == 1
-                    then
-                        $BarrierIND = 0
-                        CallahanTestUnlock = 1
-                        Memory.Write(0x8F4330, 4, 1, False) // CStats::IndustrialPassed = 1 (unlock Callahan Bridge)
-                    end
-                    $BarrierCOM = 0
+                    $ShoresideTestUnlock = 0
                     $ENDGAME = 0
+                    if $BleedMissionDone == 0
+                    then
+                        $BarrierIND = 1
+                        Memory.Write(0x8F4330, 4, 0, False) // CStats::IndustrialPassed = 0 (re-lock Callahan Bridge)
+                    end
+                    if $HorticMissionDone < 3
+                    then
+                        $BarrierCOM = 1
+                        Memory.Write(0x8F4334, 4, 0, False) // CStats::CommercialPassed = 0 (lock Shoreside Lift Bridge up)
+                    end
+                    TIMERA = 1000
+                    Text.PrintHelpFormatted("Debug mode ~r~OFF~w~.")
+                else
                     $ShoresideTestUnlock = 1
+                    $ENDGAME = 1
+                    $BarrierIND = 0
+                    $BarrierCOM = 0
+                    Memory.Write(0x8F4330, 4, 1, False) // CStats::IndustrialPassed = 1 (unlock Callahan Bridge)
                     Memory.Write(0x8F4334, 4, 1, False) // CStats::CommercialPassed = 1 (lower & cycle Shoreside Lift Bridge)
                     TIMERA = 1000
-                    Text.PrintHelpFormatted("Staunton, Shoreside Vale & Bridges ~g~UNLOCKED~w~ for testing. Press ~y~?~w~ or type ~y~TESTING~w~ to re-lock.")
-                else
-                    if $ShoresideTestUnlock == 1
-                    then
-                        if CallahanTestUnlock == 1
-                        then
-                            $BarrierIND = 1
-                            CallahanTestUnlock = 0
-                            Memory.Write(0x8F4330, 4, 0, False) // CStats::IndustrialPassed = 0 (re-lock Callahan Bridge)
-                        end
-                        $BarrierCOM = 1
-                        $ENDGAME = 0
-                        $ShoresideTestUnlock = 0
-                        Memory.Write(0x8F4334, 4, 0, False) // CStats::CommercialPassed = 0 (lock Shoreside Lift Bridge up)
-                        TIMERA = 1000
-                        Text.PrintHelpFormatted("Staunton, Shoreside Vale & Bridges ~r~LOCKED~w~.")
-                    end
+                    Text.PrintHelpFormatted("Debug mode ~g~ON~w~: everything unlocked. Press ~y~?~w~ or type ~y~TESTING~w~ to turn off.")
                 end
                 while Pad.IsKeyPressed(KeyCode.Oem2)
                     wait 0
@@ -238,13 +237,17 @@ while true
                     $SprayBlipCOM = 0
                 end
             end
-            if $StauntonContactsCreated == 0
+            if and
+                $ShoresideTestUnlock == 0
+                $StauntonContactsCreated == 0
             then
                 $GalindaBlip = Blip.AddSpriteForContactPoint(245.59, -1207.57, 26.67, RadarSprite.Asuka)
                 $GalindaSphere = Sphere.Create(245.59, -1207.57, 26.67, 1.5)
                 $StauntonContactsCreated = 2
             else
-                if $StauntonContactsCreated == 1
+                if and
+                    $ShoresideTestUnlock == 0
+                    $StauntonContactsCreated == 1
                 then
                     if not $GalindaBlip == 0
                     then
@@ -276,12 +279,55 @@ while true
             end
         end
 
+        // Mission contacts are hidden while `/` debug mode is on. Portland's
+        // belong to main.scm, so only their display is switched off.
+        if $ShoresideTestUnlock == 1
+        then
+            if not $MissionTriggerBlip == 0
+            then
+                Blip.ChangeDisplay($MissionTriggerBlip, BlipDisplay.Neither)
+            end
+            if not $PentorBlip == 0
+            then
+                Blip.ChangeDisplay($PentorBlip, BlipDisplay.Neither)
+            end
+            if not $HorticBlip == 0
+            then
+                Blip.ChangeDisplay($HorticBlip, BlipDisplay.Neither)
+            end
+            ContactsHidden = 1
+        else
+            if ContactsHidden == 1
+            then
+                if not $MissionTriggerBlip == 0
+                then
+                    Blip.ChangeDisplay($MissionTriggerBlip, BlipDisplay.Both)
+                end
+                if not $PentorBlip == 0
+                then
+                    Blip.ChangeDisplay($PentorBlip, BlipDisplay.Both)
+                end
+                if not $HorticBlip == 0
+                then
+                    Blip.ChangeDisplay($HorticBlip, BlipDisplay.Both)
+                end
+                ContactsHidden = 0
+            end
+        end
+
         if $BarrierCOM == 0
         then
             if $SprayRESActive == 0
             then
                 Garage.Activate($SprayGarageRES)
                 $SprayRESActive = 1
+            end
+            if and
+                $ShoresideTestUnlock == 1
+                not $DamBlipRES == 0
+            then
+                Blip.Remove($DamBlipRES)
+                $DamBlipRES = 0
             end
             if and
                 SprayNeed == 1
@@ -299,12 +345,15 @@ while true
                     $SprayBlipRES = 0
                 end
             end
-            if $DamBlipRES == 0
+            if and
+                $ShoresideTestUnlock == 0
+                $DamBlipRES == 0
             then
                 $DamBlipRES = Blip.AddSpriteForContactPoint(-1191.22, 326.59, 3.43, RadarSprite.Catalina)
             end
             if and
                 $onmission == 0
+                $ShoresideTestUnlock == 0
                 Streaming.IsCollisionInMemory(LevelName.Suburban)
                 not Streaming.IsCollisionInMemory(LevelName.Commercial)
             then

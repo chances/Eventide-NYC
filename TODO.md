@@ -30,3 +30,9 @@ See [Police Scanner Implementation Plan](.agents/plans/police-scanner.md).
 - Generate the `data/maps/**/*.col` archives the generators still patch in place
 - Stop generators rewriting tracked IDE and IPL files
 - Make `build-carlist-signs.ts` produce the same TXD bytes on every run
+
+## Debug Mode (`/`)
+
+- [ ] Portland mission triggers stay live while `/` hides their blips. Blocking them needs a `main.scm` change, which breaks savegames.
+- [ ] Confirm whether global slot 5224 (`$ShoresideTestUnlock`) survives a save reload.
+- [ ] In-game check: `/` on hides mission blips and opens bridges and the north tunnel; `/` off keeps story-opened bridges.

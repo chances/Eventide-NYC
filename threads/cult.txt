@@ -3,6 +3,10 @@
 {$USE CLEO}
 {$INCLUDE ../utils/globals.txt}
 {$INCLUDE ../utils/act2_globals.txt}
+// `/` debug mode: hide this contact's blip and marker while it is on.
+// scripts/blip-table.ts (GATES) lists the exact gate conditions.
+Alloc($ShoresideTestUnlock, 5224)
+
 nop
 
 script_name 'CULT'
@@ -74,8 +78,12 @@ while true
         $StauntonContactsCreated < 2
         $CultMissionDone >= 4
         $OnCultMission == 1
+        $ShoresideTestUnlock == 1
     then
-        if $CultMissionDone >= 4
+        if or
+            $BarrierIND == 1
+            $CultMissionDone >= 4
+            $ShoresideTestUnlock == 1
         then
             if not $CultBlip == 0
             then

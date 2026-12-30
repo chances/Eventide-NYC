@@ -3,6 +3,10 @@
 {$USE CLEO}
 {$INCLUDE ../utils/globals.txt}
 {$INCLUDE ../utils/act2_globals.txt}
+// `/` debug mode: hide this contact's blip and marker while it is on.
+// scripts/blip-table.ts (GATES) lists the exact gate conditions.
+Alloc($ShoresideTestUnlock, 5224)
+
 nop
 
 script_name 'HORTIC'
@@ -45,8 +49,12 @@ while true
         $StauntonContactsCreated < 2
         $HorticMissionDone >= 3
         $OnHorticMission == 1
+        $ShoresideTestUnlock == 1
     then
-        if $HorticMissionDone >= 3
+        if or
+            $BarrierIND == 1
+            $HorticMissionDone >= 3
+            $ShoresideTestUnlock == 1
         then
             if not $HorticBlipST == 0
             then
